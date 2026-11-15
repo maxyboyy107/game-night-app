@@ -7,7 +7,7 @@ import type { Game } from '../data/games';
 
 type PlayerDraft = { name: string; familyMemberId: string | null };
 
-export function StartGameButton({ game, signedIn, username, hasActiveGameNight = false }: { game: Game; signedIn: boolean; username: string; hasActiveGameNight?: boolean }) {
+export function StartGameButton({ game, signedIn, username }: { game: Game; signedIn: boolean; username: string }) {
   const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [accountName, setAccountName] = useState(username || 'You');
@@ -51,7 +51,7 @@ export function StartGameButton({ game, signedIn, username, hasActiveGameNight =
     finally { setBusy(false); }
   };
   return <>
-    {signedIn && hasActiveGameNight ? <button type="button" onClick={openDialog} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid={`button-start-game-${game.slug}`}><ArrowRight size={16} /> Start game</button> : signedIn ? <p className="rounded-xl border border-[#f9be4b]/25 bg-[#302718]/35 px-4 py-3 text-xs font-semibold text-[#f0dfb1]" data-testid={`status-no-game-night-${game.slug}`}>Create or join a Game Night in the top bar to start scoring.</p> : <Link href="/sign-in" className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821]" data-testid={`link-start-game-sign-in-${game.slug}`}>Sign in to start a saved game <ArrowRight size={16} /></Link>}
+    {signedIn ? <button type="button" onClick={openDialog} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid={`button-start-game-${game.slug}`}><ArrowRight size={16} /> Start game</button> : <Link href="/sign-in" className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821]" data-testid={`link-start-game-sign-in-${game.slug}`}>Sign in to start a saved game <ArrowRight size={16} /></Link>}
     {open && <div className="fixed inset-0 z-40 grid place-items-center bg-[#090a0e]/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Start ${game.title}`} data-testid="dialog-start-game">
       <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/10 bg-[#171821] p-5 shadow-2xl sm:p-7">
         <div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">New table</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.05em]">Set up {game.title}</h2><p className="mt-1 text-sm text-[#898997]">Choose how this table keeps its score.</p></div><button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/5" aria-label="Close" data-testid="button-close-start-game"><X size={17} /></button></div>

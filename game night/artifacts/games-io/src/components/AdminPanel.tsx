@@ -65,7 +65,7 @@ export function AdminPanel(props: AdminPanelProps) {
     try {
       const backup = await exportCatalogBackup();
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'game-night-catalog-backup.json'; anchor.click(); URL.revokeObjectURL(url);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'games-io-catalog-backup.json'; anchor.click(); URL.revokeObjectURL(url);
       setBackupMessage('Catalog backup downloaded.');
     } catch { setBackupError('Catalog backup could not be exported.'); }
     finally { setBackupBusy(false); }
@@ -80,7 +80,7 @@ export function AdminPanel(props: AdminPanelProps) {
       await restoreCatalogBackup(backup);
       setBackupMessage('Catalog restored. Reloading the guide…');
       window.setTimeout(() => window.location.reload(), 700);
-    } catch { setBackupError('This file is not a valid catalog backup.'); }
+    } catch { setBackupError('This file is not a valid games.io catalog backup.'); }
     finally { setBackupBusy(false); if (catalogBackupInput.current) catalogBackupInput.current.value = ''; }
   };
   const saveMode = () => {

@@ -100,7 +100,7 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
   };
   const exportBackup = async () => {
     setBackupBusy(true); setBackupError('');
-    try { const backup = await exportProfileBackup(); downloadJson('game-night-profile-backup.json', backup); setNotice('Profile backup downloaded.'); }
+    try { const backup = await exportProfileBackup(); downloadJson('games-io-profile-backup.json', backup); setNotice('Profile backup downloaded.'); }
     catch { setBackupError('Profile backup could not be exported.'); }
     finally { setBackupBusy(false); }
   };
@@ -115,7 +115,7 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
       setNotice('Profile backup restored.'); await refresh();
       await queryClient.invalidateQueries();
       await onChanged();
-    } catch { setBackupError('This backup could not be restored. Confirm it is a valid profile backup for this account.'); }
+    } catch { setBackupError('This backup could not be restored. Confirm it is a valid games.io profile backup for this account.'); }
     finally { setBackupBusy(false); if (importRef.current) importRef.current.value = ''; }
   };
   const dateText = (value: string) => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });

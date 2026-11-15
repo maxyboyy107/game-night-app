@@ -1,19 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
-import {
-  activeGameNightTable,
-  db,
-  familyMembersTable,
-  gameFavoritesTable,
-  gameLogContextTable,
-  gameNightEventsTable,
-  gameNightsTable,
-  gameSessionsTable,
-  gnMembersTable,
-  userProfilesTable,
-  type SessionPlayerScore,
-} from "@workspace/db";
+import { db, familyMembersTable, gameFavoritesTable, gameSessionsTable, userProfilesTable, type SessionPlayerScore } from "@workspace/db";
 import type { Game, ScorekeeperMode } from "@workspace/catalog";
 import {
   CreateHistoricalGameBody,
@@ -70,90 +58,6 @@ function requireUser(req: Request, res: Response): string | null {
     return null;
   }
   return userId;
-}
-
-async function activeGameNightFor(userId: string) {
-  const [active] = await db.select({
-    id: gameNightsTable.id,
-    name: gameNightsTable.name,
-    hostUserId: gameNightsTable.hostUserId,
-  }).from(activeGameNightTable)
-    .innerJoin(gameNightsTable, eq(activeGameNightTable.gameNightId, gameNightsTable.id))
-    .innerJoin(gnMembersTable, and(
-      eq(gnMembersTable.gameNightId, gameNightsTable.id),
-      eq(gnMembersTable.userId, userId),
-    ))
-    .where(eq(activeGameNightTable.userId, userId));
-  return active ?? null;
-}
-
-async function requireActiveGameNight(req: Request, res: Response, userId: string) {
-  const night = await activeGameNightFor(userId);
-  if (!night) {
-    res.status(409).json({ error: "Create or join a Game Night before logging or playing a game." });
-    return null;
-  }
-  return night;
-}
-
-async function isGameNightHost(gameNightId: string, userId: string): Promise<boolean> {
-  const [night] = await db.select({ hostUserId: gameNightsTable.hostUserId })
-    .from(gameNightsTable).where(eq(gameNightsTable.id, gameNightId));
-  return night?.hostUserId === userId;
-}
-
-async function isGameNightMember(gameNightId: string, userId: string): Promise<boolean> {
-  const [member] = await db.select({ userId: gnMembersTable.userId }).from(gnMembersTable).where(and(
-    eq(gnMembersTable.gameNightId, gameNightId),
-    eq(gnMembersTable.userId, userId),
-  ));
-  return Boolean(member);
-}
-
-async function loadGameNightProfiles(gameNightId: string, players: SessionPlayerScore[], requireActive: boolean) {
-  const ids = [...new Set(players.map((player) => player.familyMemberId).filter((id): id is string => Boolean(id)))];
-  if (!ids.length) return new Map<string, typeof familyMembersTable.$inferSelect>();
-  const rows = await db.select().from(familyMembersTable).where(and(
-    eq(familyMembersTable.gameNightId, gameNightId),
-    inArray(familyMembersTable.id, ids),
-  ));
-  if (rows.length !== ids.length || (requireActive && rows.some((profile) => !profile.isActive))) return null;
-  return new Map(rows.map((profile) => [profile.id, profile]));
-}
-
-async function attachSessionToGameNight(
-  sessionId: string,
-  userId: string,
-  gameNightId: string,
-  title: string,
-  playedAt: Date,
-  note: string | null,
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [event] = await tx.insert(gameNightEventsTable).values({
-      gameNightId,
-      title,
-      playedAt,
-      note,
-      createdByUserId: userId,
-    }).returning({ id: gameNightEventsTable.id });
-    await tx.insert(gameLogContextTable).values({
-      gameSessionId: sessionId,
-      gameNightId,
-      gameNightEventId: event.id,
-      playedAt,
-    });
-  });
-}
-
-async function sessionsForGameNight(gameNightId: string, completedOnly = true) {
-  const contexts = await db.select({ gameSessionId: gameLogContextTable.gameSessionId })
-    .from(gameLogContextTable).where(eq(gameLogContextTable.gameNightId, gameNightId));
-  if (!contexts.length) return [];
-  return db.select().from(gameSessionsTable).where(and(
-    inArray(gameSessionsTable.id, contexts.map((context) => context.gameSessionId)),
-    ...(completedOnly ? [eq(gameSessionsTable.status, "complete")] : []),
-  )).orderBy(desc(gameSessionsTable.startedAt));
 }
 
 function fallbackUsername(userId: string): string {
@@ -352,16 +256,9 @@ async function sessionResponse(row: typeof gameSessionsTable.$inferSelect, title
 
 async function buildProfile(userId: string) {
   const profile = await ensureProfile(userId);
-  const activeNight = await activeGameNightFor(userId);
   const favorites = await db.select({ gameSlug: gameFavoritesTable.gameSlug }).from(gameFavoritesTable).where(eq(gameFavoritesTable.userId, userId));
-  const familyMembers = await db.select().from(familyMembersTable).where(activeNight
-    ? eq(familyMembersTable.gameNightId, activeNight.id)
-    : eq(familyMembersTable.ownerUserId, userId)).orderBy(desc(familyMembersTable.createdAt));
-  const sessions = activeNight
-    ? await sessionsForGameNight(activeNight.id)
-    : await db.select().from(gameSessionsTable)
-      .where(and(eq(gameSessionsTable.userId, userId), eq(gameSessionsTable.status, "complete")))
-      .orderBy(desc(gameSessionsTable.finishedAt));
+  const familyMembers = await db.select().from(familyMembersTable).where(eq(familyMembersTable.ownerUserId, userId)).orderBy(desc(familyMembersTable.createdAt));
+  const sessions = await db.select().from(gameSessionsTable).where(and(eq(gameSessionsTable.userId, userId), eq(gameSessionsTable.status, "complete"))).orderBy(desc(gameSessionsTable.finishedAt));
   const titles = await gameTitles();
   const mapped = await Promise.all(sessions.map((session) => sessionResponse(session, titles)));
   const highScore = sessions.reduce((best, session) => session.scorekeeperStrategy === "winner" ? best : Math.max(best, session.score), 0);
@@ -403,6 +300,17 @@ function validPlayers(players: SessionPlayerScore[], options: { requireYou: bool
     && (!options.requireResults || options.strategy === "points" || hasWinner);
 }
 
+async function loadOwnedFamilyMembers(userId: string, players: SessionPlayerScore[], requireActive: boolean) {
+  const ids = [...new Set(players.map((player) => player.familyMemberId).filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return new Map<string, typeof familyMembersTable.$inferSelect>();
+  const rows = await db.select().from(familyMembersTable).where(and(
+    eq(familyMembersTable.ownerUserId, userId),
+    inArray(familyMembersTable.id, ids),
+  ));
+  if (rows.length !== ids.length || (requireActive && rows.some((member) => !member.isActive))) return null;
+  return new Map(rows.map((member) => [member.id, member]));
+}
+
 function completedResults(players: SessionPlayerScore[], mode: ScorekeeperMode) {
   const normalized = players.map((player) => ({
     ...player,
@@ -435,12 +343,9 @@ router.get("/profile", async (req, res): Promise<void> => {
 router.get("/profile/games", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const activeNight = await activeGameNightFor(userId);
-  const sessions = activeNight
-    ? await sessionsForGameNight(activeNight.id)
-    : await db.select().from(gameSessionsTable)
-      .where(and(eq(gameSessionsTable.userId, userId), eq(gameSessionsTable.status, "complete")))
-      .orderBy(desc(gameSessionsTable.finishedAt));
+  const sessions = await db.select().from(gameSessionsTable)
+    .where(and(eq(gameSessionsTable.userId, userId), eq(gameSessionsTable.status, "complete")))
+    .orderBy(desc(gameSessionsTable.finishedAt));
   const titles = await gameTitles();
   res.json(GetProfileGamesResponse.parse({ games: await Promise.all(sessions.map((session) => sessionResponse(session, titles))) }));
 });
@@ -452,7 +357,7 @@ router.get("/profile/backup", async (req, res): Promise<void> => {
   const sessions = await db.select().from(gameSessionsTable).where(eq(gameSessionsTable.userId, userId)).orderBy(desc(gameSessionsTable.startedAt));
   const titles = await gameTitles();
   await persistProfileBackupSafely(userId);
-  res.setHeader("Content-Disposition", 'attachment; filename="game-night-profile-backup.json"');
+  res.setHeader("Content-Disposition", 'attachment; filename="games-io-profile-backup.json"');
   res.json(ExportProfileBackupResponse.parse({
     schemaVersion: 1,
     accountId: userId,
@@ -482,8 +387,6 @@ router.post("/profile/backup", async (req, res): Promise<void> => {
 router.post("/profile/games", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const activeNight = await requireActiveGameNight(req, res, userId);
-  if (!activeNight) return;
   const body = CreateHistoricalGameBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Add a game, played date, at least two players, and valid results." });
@@ -513,9 +416,9 @@ router.post("/profile/games", async (req, res): Promise<void> => {
     return;
   }
   await ensureProfile(userId);
-  const familyMembers = await loadGameNightProfiles(activeNight.id, proposedPlayers, false);
+  const familyMembers = await loadOwnedFamilyMembers(userId, proposedPlayers, false);
   if (!familyMembers) {
-    res.status(400).json({ error: "Choose Family Profiles that belong to this Game Night." });
+    res.status(400).json({ error: "Choose family profiles that belong to this account." });
     return;
   }
   const players = proposedPlayers.map((player) => ({
@@ -544,7 +447,6 @@ router.post("/profile/games", async (req, res): Promise<void> => {
     startedAt: playedAt,
     finishedAt: playedAt,
   }).returning();
-  await attachSessionToGameNight(session.id, userId, activeNight.id, game.title, playedAt, session.note);
   await persistProfileBackupSafely(userId);
   res.status(201).json(CreateHistoricalGameResponse.parse(await sessionResponse(session, { [game.slug]: game.title })));
 });
@@ -552,12 +454,6 @@ router.post("/profile/games", async (req, res): Promise<void> => {
 router.post("/profile/family-members", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const activeNight = await requireActiveGameNight(req, res, userId);
-  if (!activeNight) return;
-  if (activeNight.hostUserId !== userId) {
-    res.status(403).json({ error: "Only the Game Night Host can manage Family Profiles." });
-    return;
-  }
   const parsed = CreateFamilyMemberBody.safeParse(req.body);
   const name = parsed.success ? parsed.data.name.trim() : "";
   if (!parsed.success || !name || name.length > 32) {
@@ -565,11 +461,7 @@ router.post("/profile/family-members", async (req, res): Promise<void> => {
     return;
   }
   await ensureProfile(userId);
-  const [member] = await db.insert(familyMembersTable).values({
-    ownerUserId: userId,
-    gameNightId: activeNight.id,
-    name,
-  }).returning();
+  const [member] = await db.insert(familyMembersTable).values({ ownerUserId: userId, name }).returning();
   await persistProfileBackupSafely(userId);
   res.status(201).json(CreateFamilyMemberResponse.parse({
     id: member.id,
@@ -582,12 +474,6 @@ router.post("/profile/family-members", async (req, res): Promise<void> => {
 router.patch("/profile/family-members/:familyMemberId", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const activeNight = await requireActiveGameNight(req, res, userId);
-  if (!activeNight) return;
-  if (activeNight.hostUserId !== userId) {
-    res.status(403).json({ error: "Only the Game Night Host can manage Family Profiles." });
-    return;
-  }
   const params = UpdateFamilyMemberParams.safeParse(req.params);
   const parsed = UpdateFamilyMemberBody.safeParse(req.body);
   if (!params.success || !parsed.success || Object.keys(parsed.data).length === 0) {
@@ -606,7 +492,7 @@ router.patch("/profile/family-members/:familyMemberId", async (req, res): Promis
   if (parsed.data.isActive !== undefined) update.isActive = parsed.data.isActive;
   const [member] = await db.update(familyMembersTable).set(update).where(and(
     eq(familyMembersTable.id, params.data.familyMemberId),
-    eq(familyMembersTable.gameNightId, activeNight.id),
+    eq(familyMembersTable.ownerUserId, userId),
   )).returning();
   if (!member) {
     res.status(404).json({ error: "Family member not found." });
@@ -624,8 +510,6 @@ router.patch("/profile/family-members/:familyMemberId", async (req, res): Promis
 router.get("/profile/family-members/:familyMemberId/history", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const activeNight = await requireActiveGameNight(req, res, userId);
-  if (!activeNight) return;
   const params = GetFamilyMemberHistoryParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid family member." });
@@ -633,14 +517,17 @@ router.get("/profile/family-members/:familyMemberId/history", async (req, res): 
   }
   const [member] = await db.select().from(familyMembersTable).where(and(
     eq(familyMembersTable.id, params.data.familyMemberId),
-    eq(familyMembersTable.gameNightId, activeNight.id),
+    eq(familyMembersTable.ownerUserId, userId),
   ));
   if (!member) {
     res.status(404).json({ error: "Family member not found." });
     return;
   }
-  const sessions = (await sessionsForGameNight(activeNight.id)).filter((session) =>
-    session.players.some((player) => player.familyMemberId === member.id));
+  const sessions = await db.select().from(gameSessionsTable).where(and(
+    eq(gameSessionsTable.userId, userId),
+    eq(gameSessionsTable.status, "complete"),
+    sql`${gameSessionsTable.players} @> ${JSON.stringify([{ familyMemberId: member.id }])}::jsonb`,
+  )).orderBy(desc(gameSessionsTable.finishedAt));
   const titles = await gameTitles();
   const memberPlayers = sessions.map((session) => ({
     session,
@@ -729,8 +616,6 @@ router.put("/profile/favorites/:gameSlug", async (req, res): Promise<void> => {
 router.post("/games/:gameSlug/sessions", async (req, res): Promise<void> => {
   const userId = requireUser(req, res);
   if (!userId) return;
-  const activeNight = await requireActiveGameNight(req, res, userId);
-  if (!activeNight) return;
   const params = StartGameSessionParams.safeParse(req.params);
   const body = StartGameSessionBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -757,9 +642,9 @@ router.post("/games/:gameSlug/sessions", async (req, res): Promise<void> => {
     return;
   }
   await ensureProfile(userId);
-  const familyMembers = await loadGameNightProfiles(activeNight.id, proposedPlayers, true);
+  const familyMembers = await loadOwnedFamilyMembers(userId, proposedPlayers, true);
   if (!familyMembers) {
-    res.status(400).json({ error: "Choose active Family Profiles from this Game Night, each only once." });
+    res.status(400).json({ error: "Choose active family profiles that belong to this account, each only once." });
     return;
   }
   const players = proposedPlayers.map((player) => ({
@@ -784,7 +669,6 @@ router.post("/games/:gameSlug/sessions", async (req, res): Promise<void> => {
     score: 0,
     won: false,
   }).returning();
-  await attachSessionToGameNight(session.id, userId, activeNight.id, game.title, session.startedAt, session.note);
   await persistProfileBackupSafely(userId);
   res.status(201).json(StartGameSessionResponse.parse(await sessionResponse(session, { [game.slug]: game.title })));
 });
@@ -797,54 +681,11 @@ router.get("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid session id." });
     return;
   }
-  const [session] = await db.select().from(gameSessionsTable).where(eq(gameSessionsTable.id, params.data.sessionId));
+  const [session] = await db.select().from(gameSessionsTable).where(and(eq(gameSessionsTable.id, params.data.sessionId), eq(gameSessionsTable.userId, userId)));
   if (!session) {
     res.status(404).json({ error: "Session not found." });
     return;
   }
-  const [context] = await db.select().from(gameLogContextTable).where(eq(gameLogContextTable.gameSessionId, session.id));
-  if (!context || !(await isGameNightMember(context.gameNightId, userId))) {
-    res.status(404).json({ error: "Session not found in your Game Night." });
-    return;
-  }
-  res.json(GetGameSessionResponse.parse(await sessionResponse(session, await gameTitles())));
-});
-
-router.patch("/games/sessions/:sessionId/live", async (req, res): Promise<void> => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
-  const params = GetGameSessionParams.safeParse(req.params);
-  const body = FinishGameSessionBody.safeParse(req.body);
-  if (!params.success || !body.success) {
-    res.status(400).json({ error: "Provide valid live scores." });
-    return;
-  }
-  const [existing] = await db.select().from(gameSessionsTable).where(eq(gameSessionsTable.id, params.data.sessionId));
-  if (!existing || existing.status !== "active") {
-    res.status(404).json({ error: "Active game not found." });
-    return;
-  }
-  const [context] = await db.select().from(gameLogContextTable).where(eq(gameLogContextTable.gameSessionId, existing.id));
-  if (!context || !(await isGameNightHost(context.gameNightId, userId))) {
-    res.status(403).json({ error: "Only the Game Night Host can update the live scorekeeper." });
-    return;
-  }
-  const strategy = existing.scorekeeperStrategy === "winner" ? "winner" : "points";
-  if (!validPlayers(body.data.players, { requireYou: true, strategy, requireResults: false })) {
-    res.status(400).json({ error: "Live scores must include the same 2–8 players." });
-    return;
-  }
-  if (existing.players.length !== body.data.players.length || body.data.players.some((player, index) => {
-    const original = existing.players[index];
-    return !original || player.isYou !== original.isYou || (player.familyMemberId ?? null) !== (original.familyMemberId ?? null);
-  })) {
-    res.status(400).json({ error: "Player identities cannot be changed after a table starts." });
-    return;
-  }
-  const [session] = await db.update(gameSessionsTable).set({
-    players: body.data.players,
-    note: body.data.note === undefined ? existing.note : body.data.note?.trim() || null,
-  }).where(eq(gameSessionsTable.id, existing.id)).returning();
   res.json(GetGameSessionResponse.parse(await sessionResponse(session, await gameTitles())));
 });
 
@@ -857,14 +698,9 @@ router.patch("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Provide valid results for this game." });
     return;
   }
-  const [existing] = await db.select().from(gameSessionsTable).where(eq(gameSessionsTable.id, params.data.sessionId));
+  const [existing] = await db.select().from(gameSessionsTable).where(and(eq(gameSessionsTable.id, params.data.sessionId), eq(gameSessionsTable.userId, userId)));
   if (!existing) {
     res.status(404).json({ error: "Session not found." });
-    return;
-  }
-  const [context] = await db.select().from(gameLogContextTable).where(eq(gameLogContextTable.gameSessionId, existing.id));
-  if (!context || !(await isGameNightHost(context.gameNightId, userId))) {
-    res.status(403).json({ error: "Only the Game Night Host can update the live scorekeeper." });
     return;
   }
   if (existing.status === "complete") {
@@ -914,16 +750,11 @@ router.put("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Provide a valid game, date, players, and results." });
     return;
   }
-  const [existing] = await db.select().from(gameSessionsTable).where(eq(gameSessionsTable.id, params.data.sessionId));
-  const [context] = existing
-    ? await db.select().from(gameLogContextTable).where(eq(gameLogContextTable.gameSessionId, existing.id))
-    : [];
-  const isHost = context ? await isGameNightHost(context.gameNightId, userId) : false;
-  const [member] = context ? await db.select({ userId: gnMembersTable.userId }).from(gnMembersTable).where(and(
-    eq(gnMembersTable.gameNightId, context.gameNightId),
-    eq(gnMembersTable.userId, userId),
-  )) : [];
-  if (!existing || existing.status !== "complete" || (!isHost && existing.userId !== userId) || !member) {
+  const [existing] = await db.select().from(gameSessionsTable).where(and(
+    eq(gameSessionsTable.id, params.data.sessionId),
+    eq(gameSessionsTable.userId, userId),
+  ));
+  if (!existing || existing.status !== "complete") {
     res.status(404).json({ error: "Completed game not found." });
     return;
   }
@@ -950,9 +781,9 @@ router.put("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose a variation listed for this game." });
     return;
   }
-  const familyMembers = await loadGameNightProfiles(context!.gameNightId, proposedPlayers, false);
+  const familyMembers = await loadOwnedFamilyMembers(userId, proposedPlayers, false);
   if (!familyMembers) {
-    res.status(400).json({ error: "Choose Family Profiles that belong to this Game Night." });
+    res.status(400).json({ error: "Choose family profiles that belong to this account." });
     return;
   }
   const players = proposedPlayers.map((player) => ({
@@ -978,11 +809,6 @@ router.put("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     startedAt: playedAt,
     finishedAt: playedAt,
   }).where(eq(gameSessionsTable.id, existing.id)).returning();
-  await db.update(gameLogContextTable).set({ playedAt }).where(eq(gameLogContextTable.gameSessionId, existing.id));
-  if (context?.gameNightEventId) {
-    await db.update(gameNightEventsTable).set({ title: game.title, playedAt, note: session.note })
-      .where(eq(gameNightEventsTable.id, context.gameNightEventId));
-  }
   await persistProfileBackupSafely(userId);
   res.json(UpdateGameSessionResponse.parse(await sessionResponse(session, { [game.slug]: game.title })));
 });
@@ -995,20 +821,14 @@ router.delete("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid session id." });
     return;
   }
-  const [existing] = await db.select().from(gameSessionsTable).where(eq(gameSessionsTable.id, params.data.sessionId));
-  const [context] = existing
-    ? await db.select().from(gameLogContextTable).where(eq(gameLogContextTable.gameSessionId, existing.id))
-    : [];
-  const isHost = context ? await isGameNightHost(context.gameNightId, userId) : false;
-  const [deleted] = existing && context && (isHost || existing.userId === userId) && existing.status === "complete"
-    ? await db.delete(gameSessionsTable).where(eq(gameSessionsTable.id, existing.id)).returning({ id: gameSessionsTable.id })
-    : [];
+  const [deleted] = await db.delete(gameSessionsTable).where(and(
+    eq(gameSessionsTable.id, params.data.sessionId),
+    eq(gameSessionsTable.userId, userId),
+    eq(gameSessionsTable.status, "complete"),
+  )).returning({ id: gameSessionsTable.id });
   if (!deleted) {
     res.status(404).json({ error: "Completed game not found." });
     return;
-  }
-  if (context?.gameNightEventId) {
-    await db.delete(gameNightEventsTable).where(eq(gameNightEventsTable.id, context.gameNightEventId));
   }
   await persistProfileBackupSafely(userId);
   DeleteGameSessionResponse.parse(undefined);

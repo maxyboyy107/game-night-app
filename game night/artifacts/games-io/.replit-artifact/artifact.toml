@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "game night :D"
+title = "games.io"
 description = "A responsive dark-mode game directory and rules lookup app with searchable games, nested category navigation, game detail pages, scoring tools, and printable cheat sheets."
 version = "1.0.0"
 id = "artifacts/games-io"

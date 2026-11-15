@@ -63,7 +63,7 @@ router.get("/catalog/backup", async (req, res): Promise<void> => {
   const userId = await requireAdmin(req, res);
   if (!userId) return;
   const catalog = await loadCatalogState();
-  res.setHeader("Content-Disposition", 'attachment; filename="game-night-catalog-backup.json"');
+  res.setHeader("Content-Disposition", 'attachment; filename="games-io-catalog-backup.json"');
   res.json(ExportCatalogBackupResponse.parse({
     schemaVersion: 1,
     createdAt: new Date().toISOString(),
@@ -76,7 +76,7 @@ router.put("/catalog/backup", async (req, res): Promise<void> => {
   if (!userId) return;
   const parsed = RestoreCatalogBackupBody.safeParse(req.body);
   if (!parsed.success || parsed.data.schemaVersion !== 1) {
-    res.status(400).json({ error: "Choose a valid catalog backup." });
+    res.status(400).json({ error: "Choose a valid games.io catalog backup." });
     return;
   }
   const catalog = normalizeCatalog(parsed.data.catalog);
