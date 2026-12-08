@@ -11,6 +11,7 @@ export type ScorekeeperMode = {
   name: string;
   strategy: 'points' | 'winner';
   direction?: 'highest' | 'lowest';
+  targetScore?: number;
 };
 
 export type Game = {
@@ -247,7 +248,17 @@ export function normalizeCatalog(value: unknown): CatalogState {
         .filter((mode): mode is ScorekeeperMode => Boolean(mode && typeof mode.id === 'string' && typeof mode.name === 'string' && (mode.strategy === 'points' || mode.strategy === 'winner')))
         .map((mode): ScorekeeperMode => {
           if (mode.strategy === 'points') {
-            return { id: mode.id, name: mode.name, strategy: mode.strategy, direction: mode.direction === 'lowest' ? 'lowest' : 'highest' };
+            return {
+              id: mode.id,
+              name: mode.name,
+              strategy: mode.strategy,
+              direction: mode.direction === 'lowest' ? 'lowest' : 'highest',
+              ...(typeof mode.targetScore === 'number' &&
+              Number.isSafeInteger(mode.targetScore) &&
+              mode.targetScore > 0
+                ? { targetScore: mode.targetScore }
+                : {}),
+            };
           }
           return { id: mode.id, name: mode.name, strategy: mode.strategy };
         })

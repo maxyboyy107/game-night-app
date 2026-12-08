@@ -43,6 +43,7 @@ export interface ScorekeeperMode {
   name: string;
   strategy: ScorekeeperModeStrategy;
   direction?: ScorekeeperModeDirection;
+  targetScore?: number;
 }
 
 export interface Game {
@@ -295,6 +296,8 @@ export interface GameSession {
   modeId: string;
   modeName: string;
   strategy: GameSessionStrategy;
+  /** @minimum 1 */
+  targetScore?: number | null;
   /** @nullable */
   scoreDirection: GameSessionScoreDirection;
   /** @nullable */

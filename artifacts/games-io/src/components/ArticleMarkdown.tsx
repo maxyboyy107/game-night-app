@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 
 function safeImageSource(source: string) {
   const trimmed = source.trim();
-  if (/^\/api\/storage\/objects\/uploads\/[a-f0-9-]{36}$/i.test(trimmed)) return trimmed;
+  if (/^data:image\/(?:png|jpeg|webp|gif|avif);base64,[a-z0-9+/]+=*$/i.test(trimmed)) return trimmed;
   return '';
 }
 

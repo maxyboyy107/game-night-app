@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Minus, Trophy, UserRound } from 'lucide-react';
 import { Link } from 'wouter';
-import { finishGameSession, getGameLeaderboard, getGameSession } from '@workspace/api-client-react';
+import { finishGameSession, getGameLeaderboard, getGameSession } from '../lib/static-api';
+import { useGameNight } from '../contexts/GameNightContext';
 import type { GameSession, Leaderboard } from '@workspace/api-client-react';
 
 export function GamePlayPage({ slug, sessionId, signedIn }: { slug: string; sessionId: string; signedIn: boolean }) {
+  const gameNight = useGameNight();
   const [session, setSession] = useState<GameSession>();
   const [leaderboard, setLeaderboard] = useState<Leaderboard>();
   const [loading, setLoading] = useState(true);
@@ -35,9 +37,44 @@ export function GamePlayPage({ slug, sessionId, signedIn }: { slug: string; sess
   useEffect(() => { alive.current = signedIn; if (signedIn) void load(); return () => { alive.current = false; requestVersion.current += 1; }; }, [sessionId, slug, signedIn]);
   const saveResult = async () => {
     if (!session || saved || saving) return;
+    const targetScore = session.targetScore;
+    if (typeof targetScore === 'number' && !scores.some((score) => score >= targetScore)) {
+      setError(`Keep scoring until someone reaches ${targetScore}.`);
+      return;
+    }
     setSaving(true); setError('');
     try {
-      const result = await finishGameSession(session.id, { note: note.trim() || null, players: session.players.map((player, index) => ({ ...player, name: names[index].trim() || player.name, score: session.strategy === 'winner' ? null : scores[index], isWinner: session.strategy === 'winner' ? index === winnerIndex : session.scoreDirection === 'lowest' ? scores[index] === Math.min(...scores) : scores[index] === Math.max(...scores) })) });
+      const result = await finishGameSession(session.id, { note: note.trim() || null, players: session.players.map((player, index) => ({ ...player, name: names[index].trim() || player.name, score: session.strategy === 'winner' ? null : scores[index], isWinner: session.strategy === 'winner' ? index === winnerIndex : session.targetScore ? scores[index] >= session.targetScore : session.scoreDirection === 'lowest' ? scores[index] === Math.min(...scores) : scores[index] === Math.max(...scores) })) });
+      const linkKey = `game-night-session-link-v2:${session.id}`;
+      const linkedNight = window.localStorage.getItem(linkKey);
+      if (linkedNight) {
+        const parsed: unknown = JSON.parse(linkedNight);
+        if (!parsed || typeof parsed !== 'object' || !('gameNightId' in parsed) || typeof parsed.gameNightId !== 'string') {
+          throw new Error('The saved Game Night link for this table is invalid.');
+        }
+        await gameNight.recordMatch({
+          gameNightId: parsed.gameNightId,
+          originSessionId: session.id,
+          gameSlug: result.gameSlug,
+          gameTitle: result.gameTitle || result.gameSlug,
+          modeId: result.modeId,
+          modeName: result.modeName,
+          strategy: result.strategy,
+          scoreDirection: result.scoreDirection,
+          variation: result.variation,
+          note: result.note,
+          source: 'live',
+          playedAt: result.playedAt,
+          players: result.players.map((player) => ({
+            name: player.name,
+            familyProfileId: player.familyMemberId,
+            score: player.score,
+            isWinner: player.isWinner,
+            isAccountHolder: player.isYou,
+          })),
+        });
+        window.localStorage.removeItem(linkKey);
+      }
       if (!alive.current) return;
       setSession(result); setSaved(true);
       try { setLeaderboard(await getGameLeaderboard(slug, session.modeId)); setLeaderboardError(''); }

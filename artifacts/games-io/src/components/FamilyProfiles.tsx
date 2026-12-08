@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Check, Clock3, UserRoundPlus, Users, RotateCcw, Trophy, Undo2 } from 'lucide-react';
-import { createFamilyMember, getGetFamilyMemberHistoryQueryKey, getGetProfileQueryKey, useGetFamilyMemberHistory, updateFamilyMember } from '@workspace/api-client-react';
+import { createFamilyMember, getFamilyMemberHistory, getFamilyMemberHistoryQueryKey, getProfileQueryKey, updateFamilyMember } from '../lib/static-api';
 import type { FamilyMember, GameSession } from '@workspace/api-client-react';
 import type { Game } from '../data/games';
 
@@ -16,12 +16,15 @@ export function FamilyProfiles({ members, games, onChanged }: { members: FamilyM
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const activeSelectedId = members.some((member) => member.id === selectedId) ? selectedId : (members[0]?.id || '');
-  const historyQuery = useGetFamilyMemberHistory(activeSelectedId, {
-    query: { enabled: Boolean(activeSelectedId), queryKey: getGetFamilyMemberHistoryQueryKey(activeSelectedId) },
+  const historyQuery = useQuery({
+    queryKey: getFamilyMemberHistoryQueryKey(activeSelectedId),
+    queryFn: () => getFamilyMemberHistory(activeSelectedId),
+    enabled: Boolean(activeSelectedId),
   });
   const selectedMember = members.find((member) => member.id === activeSelectedId);
   const refreshProfile = async () => {
-    await queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey() });
+    await queryClient.invalidateQueries({ queryKey: getProfileQueryKey() });
+    await queryClient.invalidateQueries({ queryKey: getFamilyMemberHistoryQueryKey(activeSelectedId) });
     await onChanged();
   };
   const addMember = async () => {

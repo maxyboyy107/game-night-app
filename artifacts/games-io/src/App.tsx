@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ClerkProvider, SignIn, SignUp, useClerk, useUser } from '@clerk/react';
+import { ClerkProvider, SignIn, SignUp } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
-import { getCatalogAdminStatus, getProfile, requestUploadUrl, setGameFavorite, unlockCatalogAdmin } from '@workspace/api-client-react';
+import { getCatalogAdminStatus, getProfile, readImageFile, setGameFavorite, unlockCatalogAdmin } from './lib/static-api';
 import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp, Clock3, Copy, Filter, Gamepad2, Heart, LockKeyhole, LogIn, LogOut, Minus, Plus, Printer, RotateCcw, Search, Sparkles, Users, X } from 'lucide-react';
 import { Link, Router as WouterRouter, Route, Switch, useLocation } from 'wouter';
+import { ClerkAuthBridge, LocalAuthProvider, SupabaseAuthProvider, useAppAuth } from './contexts/AppAuthContext';
+import { GameNightProvider, useGameNight } from './contexts/GameNightContext';
 import { AdminPanel } from './components/AdminPanel';
+import { GameNightsPage } from './components/GameNightsPage';
+import { GameNightLeaderboard } from './components/GameNightLeaderboard';
 import { InventoryBank } from './components/InventoryBank';
 import { ArticleMarkdown } from './components/ArticleMarkdown';
 import { FavoriteButton } from './components/FavoriteButton';
@@ -14,14 +18,13 @@ import { ProfilePage } from './components/ProfilePage';
 import { StartGameButton } from './components/StartGameButton';
 import { useCatalog } from './hooks/use-catalog';
 import type { Game, GameCategory } from './data/games';
+import { isSupabaseConfigured } from './lib/supabase';
 
-const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
+  ? publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
+  : '';
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-if (!clerkPubKey) {
-  throw new Error('Missing VITE_CLERK_PUBLISHABLE_KEY in .env file');
-}
 
 function stripBase(path: string) {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || '/' : path;
@@ -77,20 +80,19 @@ const clerkAppearance = {
 };
 
 function Logo({ onClick }: { onClick?: () => void }) {
-  return <button onClick={onClick} className="group flex items-center gap-3 text-left" data-testid="button-brand-home"><span className="relative grid h-9 w-9 place-items-center rounded-xl bg-[#f9be4b] text-[#171821] shadow-[0_7px_0_#bb842b] transition-transform group-hover:-translate-y-0.5 group-active:translate-y-0.5 group-active:shadow-[0_3px_0_#bb842b]"><Gamepad2 size={20} strokeWidth={2.6} /></span><span className="font-mono text-lg font-bold tracking-[-0.08em] text-[#f7f0e4]">games<span className="text-[#f9be4b]">.io</span></span></button>;
+  return <button onClick={onClick} className="group flex items-center gap-3 text-left" data-testid="button-brand-home"><span className="relative grid h-9 w-9 place-items-center rounded-xl bg-[#f9be4b] text-[#171821] shadow-[0_7px_0_#bb842b] transition-transform group-hover:-translate-y-0.5 group-active:translate-y-0.5 group-active:shadow-[0_3px_0_#bb842b]"><Gamepad2 size={20} strokeWidth={2.6} /></span><span className="font-mono text-lg font-bold tracking-[-0.08em] text-[#f7f0e4]">game night <span className="text-[#f9be4b]">:D</span></span></button>;
 }
 
 function AuthControls({ onAdmin, adminUnlocked }: { onAdmin: () => void; adminUnlocked: boolean }) {
-  const { user, isLoaded } = useUser();
-  const { signOut } = useClerk();
+  const { user, isLoaded, signOut } = useAppAuth();
   if (!isLoaded) return <span className="h-8 w-20 animate-pulse rounded-lg bg-white/[0.06]" aria-label="Loading account" />;
   if (!user) return <div className="flex items-center gap-2"><Link href="/sign-in" className="hidden rounded-lg px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4] sm:inline" data-testid="link-sign-in"><LogIn size={14} className="mr-1 inline" /> Sign in</Link><Link href="/sign-up" className="rounded-lg bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="link-sign-up">Join the table</Link></div>;
   const email = user.primaryEmailAddress?.emailAddress || user.username || 'Signed in';
-  return <div className="flex items-center gap-2"><Link href="/profile" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-profile"><span className="hidden sm:inline">Profile</span><Heart size={14} className="sm:hidden" /></Link><button type="button" onClick={onAdmin} className="flex items-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b] sm:px-3" data-testid="button-open-admin"><LockKeyhole size={13} /><span className="hidden sm:inline">Admin</span>{adminUnlocked && <span className="rounded-full bg-[#42d1b1]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#42d1b1]">ADMIN</span>}</button><span className="hidden max-w-[150px] truncate text-xs text-[#898997] md:inline" title={email} data-testid="text-account-indicator">{email}</span><button type="button" onClick={() => signOut({ redirectUrl: basePath || '/' })} className="grid h-8 w-8 place-items-center rounded-lg text-[#898997] hover:bg-white/[0.07] hover:text-[#f7f0e4]" aria-label="Log out" data-testid="button-log-out"><LogOut size={15} /></button></div>;
+  return <div className="flex items-center gap-2"><Link href="/profile" className="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-profile"><span className="hidden sm:inline">Profile</span><Heart size={14} className="sm:hidden" /></Link><button type="button" onClick={onAdmin} className="flex items-center gap-2 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b] sm:px-3" data-testid="button-open-admin"><LockKeyhole size={13} /><span className="hidden sm:inline">Admin</span>{adminUnlocked && <span className="rounded-full bg-[#42d1b1]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#42d1b1]">ADMIN</span>}</button><span className="hidden max-w-[150px] truncate text-xs text-[#898997] md:inline" title={email} data-testid="text-account-indicator">{email}</span><button type="button" onClick={signOut} className="grid h-8 w-8 place-items-center rounded-lg text-[#898997] hover:bg-white/[0.07] hover:text-[#f7f0e4]" aria-label="Log out" data-testid="button-log-out"><LogOut size={15} /></button></div>;
 }
 
 function Shell({ children, onHome, onAdmin, adminUnlocked, hideChrome = false }: { children: ReactNode; onHome: () => void; onAdmin: () => void; adminUnlocked: boolean; hideChrome?: boolean }) {
-  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" />{!hideChrome && <header className="no-print relative z-10 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] items-center justify-between gap-4 px-5 sm:px-8"><Logo onClick={onHome} /><div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#898997]"><span className="hidden lg:inline">A field guide for</span><span className="hidden sm:inline text-[#f7f0e4]">good games</span><span className="hidden sm:block h-2 w-2 rounded-full bg-[#42d1b1]" /><AuthControls onAdmin={onAdmin} adminUnlocked={adminUnlocked} /></div></div></header>}<main className="relative z-[1]">{children}</main>{!hideChrome && <footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">games.io / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v1.4</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer>}</div>;
+  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" />{!hideChrome && <header className="no-print relative z-10 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] items-center justify-between gap-4 px-5 sm:px-8"><Logo onClick={onHome} /><div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#898997]"><Link href="/" className="hidden text-[#a2a2ae] hover:text-[#f9be4b] md:inline" data-testid="link-global-games">All games</Link><Link href="/game-nights" className="text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-nights">Game Nights</Link><span className="hidden lg:inline">A field guide for</span><span className="hidden sm:inline text-[#f7f0e4]">good games</span><span className="hidden sm:block h-2 w-2 rounded-full bg-[#42d1b1]" /><AuthControls onAdmin={onAdmin} adminUnlocked={adminUnlocked} /></div></div></header>}<main className="relative z-[1]">{children}</main>{!hideChrome && <footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.0</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer>}</div>;
 }
 
 function SearchBox({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {
@@ -149,9 +151,15 @@ function Scorekeeper() {
 }
 
 function GameView({ game, catalog, adminUnlocked, onBack, onCategory, onRemoveInventory, favorites, signedIn, onFavorite, username }: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string }) {
+  const gameNight = useGameNight();
+  const familyRules = gameNight.houseRules.filter((rule) => !rule.gameSlug || rule.gameSlug === game.slug);
   const [copied, setCopied] = useState(false);
   const copyLink = async () => { try { await navigator.clipboard?.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
-  return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-guide-${game.slug}`}><div className="no-print mb-8 flex items-center justify-between gap-4"><button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-game-back"><ArrowLeft size={16} /> Back to guides</button><div className="flex flex-wrap justify-end gap-2"><FavoriteButton slug={game.slug} favorited={favorites.includes(game.slug)} signedIn={signedIn} onToggle={onFavorite} /><button onClick={copyLink} className="pressable flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4]" data-testid="button-copy-link"><Copy size={14} /> {copied ? 'Copied' : 'Copy link'}</button><button onClick={() => window.print()} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="button-print-guide"><Printer size={14} /> Print / PDF</button></div></div><div className="print-only mb-8"><p className="font-mono text-sm">games.io / field guide</p></div><div className="grid gap-8 lg:grid-cols-[1fr_310px] lg:items-start"><div><div className="flex flex-wrap items-center gap-2">{game.categorySlugs.map((slug) => catalog.categories[slug] ? <button key={slug} onClick={() => onCategory(slug)} className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b]" data-testid={`button-game-category-${slug}`}>{catalog.categories[slug].name}</button> : null)}</div><p className="mt-8 text-xs font-bold uppercase tracking-[0.2em]" style={{ color: game.accent }}>{game.eyebrow}</p><h1 className="mt-4 text-[clamp(3.8rem,9vw,7.2rem)] font-semibold leading-[.88] tracking-[-0.1em]">{game.title}</h1><p className="mt-7 max-w-[660px] text-lg leading-8 text-[#a2a2ae]">{game.description}</p><div className="no-print mt-6 flex flex-wrap items-center gap-3"><StartGameButton game={game} signedIn={signedIn} username={username} /><span className="text-xs text-[#777984]">Configured scorekeeper · 2–8 players</span></div><div className="mt-9 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4"><InfoCell icon={<Users size={17} />} label="Players" value={game.players} /><InfoCell icon={<Clock3 size={17} />} label="Play time" value={game.duration} /><InfoCell icon={<Sparkles size={17} />} label="Setup" value={game.setup} /><InfoCell icon={<CircleHelp size={17} />} label="Age" value={game.age} /></div><div className="mt-12 border-t border-white/[0.09] pt-10"><h2 className="text-3xl font-semibold tracking-[-0.06em]">The quick version</h2><p className="mt-5 max-w-[720px] text-lg leading-8 text-[#c2c0c0]">{game.objective}</p></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Before you start</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">On the table</h2><div className="mt-6 flex flex-wrap gap-2">{game.equipment.map((item) => <span key={item} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-[#c2c0c0]">{item}</span>)}</div></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Rules, in order</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">How to play</h2><ol className="mt-7 space-y-5">{game.rules.map((rule, index) => <li key={`${rule}-${index}`} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold" style={{ backgroundColor: `${game.accent}20`, color: game.accent }}>{String(index + 1).padStart(2, '0')}</span><p className="pt-1 text-[15px] leading-7 text-[#c2c0c0]">{rule}</p></li>)}</ol></div><ArticleMarkdown markdown={game.articleMarkdown} /><InventoryBank game={game} items={catalog.inventory[game.slug] || []} adminUnlocked={adminUnlocked} onRemove={(itemId) => onRemoveInventory(game.slug, itemId)} /></div><aside className="lg:sticky lg:top-6"><div className="rounded-2xl border border-[#42d1b1]/20 bg-[#121a19] p-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Ready to play</p><h2 className="mt-3 text-2xl font-semibold tracking-[-0.05em]">A table, not a timer.</h2><p className="mt-2 text-sm leading-6 text-[#a2a2ae]">Choose a configured scorekeeper, variation, and players before the first turn.</p><p className="mt-5 rounded-xl border border-white/10 px-3 py-3 text-xs leading-5 text-[#a2a2ae]">Your table is saved with its players, date, mode, and notes.</p></div><p className="mt-4 text-center text-[11px] leading-5 text-[#666875]">Your game history and favorites stay with your profile.</p></aside></div><div className="print-only mt-10 border-t border-gray-300 pt-4 text-xs">Guide saved from games.io • {game.title}</div></section>;
+  return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-guide-${game.slug}`}><div className="no-print mb-8 flex items-center justify-between gap-4"><button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-game-back"><ArrowLeft size={16} /> Back to guides</button><div className="flex flex-wrap justify-end gap-2"><FavoriteButton slug={game.slug} favorited={favorites.includes(game.slug)} signedIn={signedIn} onToggle={onFavorite} /><button onClick={copyLink} className="pressable flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4]" data-testid="button-copy-link"><Copy size={14} /> {copied ? 'Copied' : 'Copy link'}</button><button onClick={() => window.print()} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="button-print-guide"><Printer size={14} /> Print / PDF</button></div></div><div className="print-only mb-8"><p className="font-mono text-sm">game night :D / field guide</p></div><div className="grid gap-8 lg:grid-cols-[1fr_310px] lg:items-start"><div><div className="flex flex-wrap items-center gap-2">{game.categorySlugs.map((slug) => catalog.categories[slug] ? <button key={slug} onClick={() => onCategory(slug)} className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b]" data-testid={`button-game-category-${slug}`}>{catalog.categories[slug].name}</button> : null)}</div><p className="mt-8 text-xs font-bold uppercase tracking-[0.2em]" style={{ color: game.accent }}>{game.eyebrow}</p><h1 className="mt-4 text-[clamp(3.8rem,9vw,7.2rem)] font-semibold leading-[.88] tracking-[-0.1em]">{game.title}</h1><p className="mt-7 max-w-[660px] text-lg leading-8 text-[#a2a2ae]">{game.description}</p><div className="no-print mt-6 flex flex-wrap items-center gap-3"><StartGameButton game={game} signedIn={signedIn} username={username} /><span className="text-xs text-[#777984]">Configured scorekeeper · 2–8 players</span></div><div className="mt-9 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4"><InfoCell icon={<Users size={17} />} label="Players" value={game.players} /><InfoCell icon={<Clock3 size={17} />} label="Play time" value={game.duration} /><InfoCell icon={<Sparkles size={17} />} label="Setup" value={game.setup} /><InfoCell icon={<CircleHelp size={17} />} label="Age" value={game.age} /></div><div className="mt-12 border-t border-white/[0.09] pt-10"><h2 className="text-3xl font-semibold tracking-[-0.06em]">The quick version</h2><p className="mt-5 max-w-[720px] text-lg leading-8 text-[#c2c0c0]">{game.objective}</p></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Before you start</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">On the table</h2><div className="mt-6 flex flex-wrap gap-2">{game.equipment.map((item) => <span key={item} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-[#c2c0c0]">{item}</span>)}</div></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Rules, in order</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">How to play</h2><ol className="mt-7 space-y-5">{game.rules.map((rule, index) => <li key={`${rule}-${index}`} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold" style={{ backgroundColor: `${game.accent}20`, color: game.accent }}>{String(index + 1).padStart(2, '0')}</span><p className="pt-1 text-[15px] leading-7 text-[#c2c0c0]">{rule}</p></li>)}</ol></div>{familyRules.length ? <section className="mt-10 rounded-2xl border border-[#e9a4cc]/20 bg-[#e9a4cc]/[0.05] p-5" data-testid="section-game-night-house-rules"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#e9a4cc]">House Rules · {selectedNightName(gameNight.gameNights, gameNight.currentNightId)}</p>{familyRules.map((rule) => <article key={rule.id} className="mt-3 border-t border-[#e9a4cc]/10 pt-3"><h3 className="text-sm font-semibold">{rule.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#c2c0c0]">{rule.body}</p></article>)}</section> : null}<ArticleMarkdown markdown={game.articleMarkdown} /><InventoryBank game={game} items={catalog.inventory[game.slug] || []} adminUnlocked={adminUnlocked} onRemove={(itemId) => onRemoveInventory(game.slug, itemId)} /></div><aside className="lg:sticky lg:top-6"><div className="rounded-2xl border border-[#42d1b1]/20 bg-[#121a19] p-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Ready to play</p><h2 className="mt-3 text-2xl font-semibold tracking-[-0.05em]">A table, not a timer.</h2><p className="mt-2 text-sm leading-6 text-[#a2a2ae]">Choose a configured scorekeeper, variation, and players before the first turn.</p><p className="mt-5 rounded-xl border border-white/10 px-3 py-3 text-xs leading-5 text-[#a2a2ae]">Your table is saved with its players, date, mode, and notes.</p></div><p className="mt-4 text-center text-[11px] leading-5 text-[#666875]">Your game history and favorites stay with your profile.</p></aside></div><GameNightLeaderboard game={game} /><div className="print-only mt-10 border-t border-gray-300 pt-4 text-xs">Guide saved from game night :D • {game.title}</div></section>;
+}
+
+function selectedNightName(nights: ReturnType<typeof useGameNight>['gameNights'], id: string | null) {
+  return nights.find((night) => night.id === id)?.name || 'your Game Night';
 }
 
 function InfoCell({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
@@ -168,7 +176,8 @@ function AdminSignedOut({ onHome }: { onHome: () => void }) {
 
 function AppContent() {
   const [location, setLocation] = useLocation();
-  const { user } = useUser();
+  const { user } = useAppAuth();
+  const gameNight = useGameNight();
   const { catalog, loadState: catalogLoadState, retryLoad: retryCatalogLoad, saveState: catalogSaveState, retrySave: retryCatalogSave, addCategory, removeCategory, addGame, updateGame, removeGame, addInventoryItem, removeInventoryItem, resetCatalog } = useCatalog();
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
@@ -181,7 +190,10 @@ function AppContent() {
   useEffect(() => {
     let active = true;
     setFavorites([]); setProfileUsername('');
-    if (userId) void getProfile().then((profile) => { if (active) { setFavorites(profile.favorites); setProfileUsername(profile.username); } }).catch(() => undefined);
+    if (userId) void getProfile().then((profile) => { if (active) { setFavorites(profile.favorites); setProfileUsername(profile.username); } }).catch((error: unknown) => {
+      console.error('The local profile could not be loaded.', error);
+      if (active) setFavoriteNotice('Your browser profile could not be loaded. Check the saved profile data and try again.');
+    });
     return () => { active = false; };
   }, [userId]);
   const toggleFavorite = async (gameSlug: string, favorited: boolean) => {
@@ -197,7 +209,10 @@ function AppContent() {
   useEffect(() => {
     let active = true;
     setAdminUnlocked(false);
-    if (userId) void getCatalogAdminStatus().then((result) => { if (active) setAdminUnlocked(result.unlocked); }).catch(() => undefined);
+    if (userId) void getCatalogAdminStatus().then((result) => { if (active) setAdminUnlocked(result.unlocked); }).catch((error: unknown) => {
+      console.error('The local admin status could not be loaded.', error);
+      if (active) setFavoriteNotice('Local admin status could not be loaded.');
+    });
     return () => { active = false; };
   }, [userId]);
   const unlockAdmin = async (password: string) => {
@@ -206,10 +221,7 @@ function AppContent() {
     return result.unlocked;
   };
   const uploadInventoryImage = async (file: File) => {
-    const result = await requestUploadUrl({ name: file.name, size: file.size, contentType: file.type });
-    const upload = await fetch(result.uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-    if (!upload.ok) throw new Error('Image upload failed');
-    return result.objectPath;
+    return readImageFile(file);
   };
   const path = location.split('?')[0];
   const [, segment, slug] = path.split('/');
@@ -217,12 +229,16 @@ function AppContent() {
   const goHome = () => setLocation('/');
   const goCategory = (categorySlug: string) => setLocation(`/category/${categorySlug}`);
   const goGame = (gameSlug: string) => setLocation(`/game/${gameSlug}`);
-  const game = segment === 'game' && slug ? catalog.games.find((item) => item.slug === slug) : undefined;
+  const game = segment === 'game' && slug
+    ? catalog.games.find((item) => item.slug === slug) || gameNight.localGames.find((item) => item.game.slug === slug)?.game
+    : undefined;
   const playSessionId = segment === 'game' && segments[3] === 'play' ? segments[4] : undefined;
   const onAdmin = () => { setAdminOpen(true); if (path !== '/admin') setLocation('/admin'); };
   const isAdminRoute = path === '/admin';
   const content = playSessionId && slug
     ? <GamePlayPage slug={slug} sessionId={playSessionId} signedIn={Boolean(user)} />
+    : path === '/game-nights'
+      ? <GameNightsPage catalog={catalog} />
     : path === '/profile'
       ? user ? <ProfilePage games={catalog.games} favorites={favorites} onFavorite={toggleFavorite} /> : <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 text-center" data-testid="status-profile-sign-in"><h1 className="text-3xl font-semibold">Your games, in one place.</h1><p className="mt-3 text-sm text-[#898997]">Sign in to see favorites, scores, and past tables.</p><Link href="/sign-in" className="mt-6 rounded-xl bg-[#f9be4b] px-5 py-3 text-sm font-bold text-[#171821]" data-testid="link-profile-sign-in">Sign in</Link></div>
     : segment === 'category' && slug
@@ -239,26 +255,114 @@ function AppContent() {
   const catalogSurface = catalogLoadState === 'loaded' ? content : catalogLoadState === 'loading'
     ? <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center px-5 text-center text-sm text-[#898997]" role="status">Loading the saved game library…</div>
     : <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 text-center" role="alert"><h1 className="text-2xl font-semibold">The saved game library could not be loaded.</h1><p className="mt-3 text-sm text-[#898997]">Your saved articles were kept safe. Try again before editing the catalog.</p><button onClick={() => void retryCatalogLoad()} className="mt-6 rounded-xl bg-[#f9be4b] px-5 py-3 text-sm font-bold text-[#171821]" data-testid="button-retry-catalog-load">Try again</button></div>;
-  const adminPanel = user && catalogLoadState === 'loaded' && <AdminPanel categories={catalog.categories} primaryCategories={catalog.primaryCategories} games={catalog.games} inventory={catalog.inventory} catalogSaveState={catalogSaveState} onRetryCatalogSave={retryCatalogSave} unlocked={adminUnlocked} onUnlock={unlockAdmin} onClose={() => { setAdminOpen(false); goHome(); }} onAddCategory={addCategory} onRemoveCategory={removeCategory} onAddGame={addGame} onUpdateGame={updateGame} onRemoveGame={removeGame} onAddInventory={addInventoryItem} onUploadImage={uploadInventoryImage} onRemoveInventory={removeInventoryItem} onReset={resetCatalog} />;
+  const adminPanel = user && catalogLoadState === 'loaded' && <AdminPanel categories={catalog.categories} primaryCategories={catalog.primaryCategories} games={catalog.games} inventory={catalog.inventory} catalogSaveState={catalogSaveState} catalogSyncConfigured={isSupabaseConfigured} onRetryCatalogSave={retryCatalogSave} unlocked={adminUnlocked} onUnlock={unlockAdmin} onClose={() => { setAdminOpen(false); goHome(); }} onAddCategory={addCategory} onRemoveCategory={removeCategory} onAddGame={addGame} onUpdateGame={updateGame} onRemoveGame={removeGame} onAddInventory={addInventoryItem} onUploadImage={uploadInventoryImage} onRemoveInventory={removeInventoryItem} onReset={resetCatalog} />;
   const showingAdminPanel = Boolean(adminPanel && (isAdminRoute || adminOpen));
   return <Shell onHome={goHome} onAdmin={onAdmin} adminUnlocked={adminUnlocked} hideChrome={showingAdminPanel}>{favoriteNotice && <div role="status" className="mx-auto mt-4 max-w-[1180px] px-5 text-xs text-[#42d1b1]" data-testid="status-favorite-feedback">{favoriteNotice}</div>}{catalogSurface}{isAdminRoute && adminPanel}{adminOpen && !isAdminRoute && adminPanel}</Shell>;
 }
 
-function SignInPage() {
+function ClerkSignInPage() {
   return <div className="flex min-h-[100dvh] items-center justify-center bg-[#0f1016] px-4"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div>;
 }
 
-function SignUpPage() {
+function ClerkSignUpPage() {
   return <div className="flex min-h-[100dvh] items-center justify-center bg-[#0f1016] px-4"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div>;
 }
 
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
-  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Keep the table moving.' } }, signUp: { start: { title: 'Join the table', subtitle: 'Save a field guide identity.' } } }} routerPush={(to) => setLocation(stripBase(to))} routerReplace={(to) => setLocation(stripBase(to), { replace: true })}><Switch><Route path="/sign-in/*?" component={SignInPage} /><Route path="/sign-up/*?" component={SignUpPage} /><Route component={AppContent} /></Switch></ClerkProvider>;
+  if (!clerkPubKey) return null;
+  return <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Welcome back', subtitle: 'Keep the table moving.' } }, signUp: { start: { title: 'Join the table', subtitle: 'Save a field guide identity.' } } }} routerPush={(to) => setLocation(stripBase(to))} routerReplace={(to) => setLocation(stripBase(to), { replace: true })}><ClerkAuthBridge><GameNightProvider><AppRoutes /></GameNightProvider></ClerkAuthBridge></ClerkProvider>;
+}
+
+function LocalSignInPage() {
+  const { user, signInLocally } = useAppAuth();
+  const [, setLocation] = useLocation();
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-[#0f1016] px-4">
+    <form onSubmit={(event) => { event.preventDefault(); setError(''); try { signInLocally(name); setLocation('/'); } catch (cause) { console.error('Local sign-in failed.', cause); setError('A browser profile could not be saved. Check local storage permissions and try again.'); } }} className="w-full max-w-md rounded-2xl border border-white/[0.09] bg-[#171821] p-7 text-center">
+      <Gamepad2 className="mx-auto text-[#f9be4b]" size={28} />
+      <h1 className="mt-4 text-2xl font-semibold">{user ? 'Continue in this browser' : 'Join the table'}</h1>
+      <p className="mt-2 text-sm leading-6 text-[#898997]">No sign-in provider is configured. This local profile and its data stay in this browser and do not sync across devices.</p>
+      <label className="mt-5 block text-left text-xs font-bold uppercase tracking-[0.12em] text-[#898997]">Name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={20} className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#12131a] px-3 text-sm normal-case tracking-normal text-[#f7f0e4] outline-none focus:border-[#f9be4b]/60" data-testid="input-local-user-name" /></label>
+      {error && <p role="alert" className="mt-3 text-left text-sm text-[#ff9b90]">{error}</p>}
+      <button type="submit" className="mt-5 w-full rounded-xl bg-[#f9be4b] py-3 text-sm font-bold text-[#171821]" data-testid="button-local-sign-in">Continue locally</button>
+    </form>
+  </div>;
+}
+
+function SupabaseAuthPage({ signUp = false }: { signUp?: boolean }) {
+  const { user, signInWithEmail, signUpWithEmail } = useAppAuth();
+  const [, setLocation] = useLocation();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (signUp) {
+        const result = await signUpWithEmail(email, password);
+        if (result.requiresEmailConfirmation) {
+          setNotice('Check your email to confirm your account, then sign in.');
+          return;
+        }
+      } else {
+        await signInWithEmail(email, password);
+      }
+      setLocation('/');
+    } catch (cause) {
+      console.error(`Supabase ${signUp ? 'sign-up' : 'sign-in'} failed.`, cause);
+      setError(cause instanceof Error ? cause.message : 'Authentication failed. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-[#0f1016] px-4">
+    <form onSubmit={(event) => void submit(event)} className="w-full max-w-md rounded-2xl border border-white/[0.09] bg-[#171821] p-7 text-center">
+      <Gamepad2 className="mx-auto text-[#f9be4b]" size={28} />
+      <h1 className="mt-4 text-2xl font-semibold">{user ? 'Your account is ready' : signUp ? 'Join the table' : 'Welcome back'}</h1>
+      <p className="mt-2 text-sm leading-6 text-[#898997]">Sign in with your Supabase account to sync Game Nights across devices.</p>
+      <label className="mt-5 block text-left text-xs font-bold uppercase tracking-[0.12em] text-[#898997]">Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#12131a] px-3 text-sm normal-case tracking-normal text-[#f7f0e4] outline-none focus:border-[#f9be4b]/60" data-testid="input-supabase-email" /></label>
+      <label className="mt-3 block text-left text-xs font-bold uppercase tracking-[0.12em] text-[#898997]">Password<input type="password" autoComplete={signUp ? 'new-password' : 'current-password'} minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#12131a] px-3 text-sm normal-case tracking-normal text-[#f7f0e4] outline-none focus:border-[#f9be4b]/60" data-testid="input-supabase-password" /></label>
+      {error && <p role="alert" className="mt-3 text-left text-sm text-[#ff9b90]" data-testid="status-supabase-auth-error">{error}</p>}
+      {notice && <p role="status" className="mt-3 text-left text-sm text-[#42d1b1]" data-testid="status-supabase-auth-notice">{notice}</p>}
+      <button type="submit" disabled={busy} className="mt-5 w-full rounded-xl bg-[#f9be4b] py-3 text-sm font-bold text-[#171821] disabled:opacity-50" data-testid="button-supabase-auth-submit">{busy ? 'Working…' : signUp ? 'Create account' : 'Sign in'}</button>
+      <p className="mt-4 text-xs text-[#898997]">{signUp ? 'Already have an account?' : 'New to game night?'} <Link href={signUp ? '/sign-in' : '/sign-up'} className="font-semibold text-[#f9be4b]">{signUp ? 'Sign in' : 'Create one'}</Link></p>
+    </form>
+  </div>;
+}
+
+function SupabaseSignInPage() {
+  return <SupabaseAuthPage />;
+}
+
+function SupabaseSignUpPage() {
+  return <SupabaseAuthPage signUp />;
+}
+
+function AppRoutes() {
+  return <Switch>
+    <Route path="/sign-in/*?" component={clerkPubKey ? ClerkSignInPage : isSupabaseConfigured ? SupabaseSignInPage : LocalSignInPage} />
+    <Route path="/sign-up/*?" component={clerkPubKey ? ClerkSignUpPage : isSupabaseConfigured ? SupabaseSignUpPage : LocalSignInPage} />
+    <Route component={AppContent} />
+  </Switch>;
+}
+
+function RuntimeRoutes() {
+  return clerkPubKey
+    ? <ClerkProviderWithRoutes />
+    : isSupabaseConfigured
+      ? <SupabaseAuthProvider><GameNightProvider><AppRoutes /></GameNightProvider></SupabaseAuthProvider>
+      : <LocalAuthProvider><GameNightProvider><AppRoutes /></GameNightProvider></LocalAuthProvider>;
 }
 
 function App() {
-  return <WouterRouter base={basePath}><ClerkProviderWithRoutes /></WouterRouter>;
+  return <WouterRouter base={basePath}><RuntimeRoutes /></WouterRouter>;
 }
 
 export default App;

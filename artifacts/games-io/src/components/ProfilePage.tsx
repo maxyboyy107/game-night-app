@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, Clock3, Gamepad2, Trophy, type LucideIcon } from 'lucide-react';
 import { Link } from 'wouter';
-import { getProfile, requestUploadUrl, updateProfile, updateProfileAvatar } from '@workspace/api-client-react';
+import { getProfile, readImageFile, updateProfile, updateProfileAvatar } from '../lib/static-api';
 import type { ProfileSummary } from '@workspace/api-client-react';
 import type { Game } from '../data/games';
 import { FamilyProfiles } from './FamilyProfiles';
@@ -44,10 +44,8 @@ export function ProfilePage({ games, favorites, onFavorite }: Props) {
     if (!file.type.startsWith('image/')) { setUploadError('Choose an image file.'); return; }
     setUploading(true); setUploadError('');
     try {
-      const upload = await requestUploadUrl({ name: file.name, size: file.size, contentType: file.type });
-      const response = await fetch(upload.uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-      if (!response.ok) throw new Error('Upload failed');
-      const next = await updateProfileAvatar({ avatarPath: upload.objectPath });
+      const avatarPath = await readImageFile(file);
+      const next = await updateProfileAvatar({ avatarPath });
       if (mounted.current) setProfile(next);
     } catch { if (mounted.current) setUploadError('Photo upload failed. Please try another image.'); }
     finally { if (mounted.current) setUploading(false); if (avatarInput.current) avatarInput.current.value = ''; }
@@ -62,7 +60,7 @@ export function ProfilePage({ games, favorites, onFavorite }: Props) {
     { label: 'High score', value: profile.stats.highScore, Icon: Check },
   ];
   return <section className="page-enter mx-auto max-w-[1040px] px-5 pb-20 pt-12 sm:px-8 sm:pt-16" data-testid="page-profile">
-     <div className="rounded-3xl border border-white/[0.09] bg-[#171821]/85 p-6 sm:p-9"><div className="flex flex-col gap-6 sm:flex-row sm:items-center"><div className="relative h-24 w-24 shrink-0"><div className="grid h-24 w-24 place-items-center overflow-hidden rounded-3xl border border-[#f9be4b]/25 bg-[#27251f] text-3xl font-semibold text-[#f9be4b]" data-testid="avatar-profile">{profile.avatarPath ? <img src={`/api/storage${profile.avatarPath}`} alt={`${profile.username} profile`} className="h-full w-full object-cover" /> : profile.username.slice(0, 1).toUpperCase()}</div><button onClick={() => avatarInput.current?.click()} disabled={uploading} className="absolute -bottom-2 -right-2 grid h-9 w-9 place-items-center rounded-xl bg-[#f9be4b] text-[#171821] disabled:opacity-50" aria-label="Change profile photo" data-testid="button-change-avatar"><Camera size={16} /></button><input ref={avatarInput} type="file" accept="image/*" className="hidden" onChange={(event) => void uploadAvatar(event.target.files?.[0])} data-testid="input-profile-avatar" /></div>
+     <div className="rounded-3xl border border-white/[0.09] bg-[#171821]/85 p-6 sm:p-9"><div className="flex flex-col gap-6 sm:flex-row sm:items-center"><div className="relative h-24 w-24 shrink-0"><div className="grid h-24 w-24 place-items-center overflow-hidden rounded-3xl border border-[#f9be4b]/25 bg-[#27251f] text-3xl font-semibold text-[#f9be4b]" data-testid="avatar-profile">{profile.avatarPath?.startsWith('data:image/') ? <img src={profile.avatarPath} alt={`${profile.username} profile`} className="h-full w-full object-cover" /> : profile.username.slice(0, 1).toUpperCase()}</div><button onClick={() => avatarInput.current?.click()} disabled={uploading} className="absolute -bottom-2 -right-2 grid h-9 w-9 place-items-center rounded-xl bg-[#f9be4b] text-[#171821] disabled:opacity-50" aria-label="Change profile photo" data-testid="button-change-avatar"><Camera size={16} /></button><input ref={avatarInput} type="file" accept="image/*" className="hidden" onChange={(event) => void uploadAvatar(event.target.files?.[0])} data-testid="input-profile-avatar" /></div>
       <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-[0.2em] text-[#42d1b1]">Your table history</p><h1 className="mt-2 text-4xl font-semibold tracking-[-0.07em]" data-testid="text-profile-username">{profile.username}</h1><div className="mt-4 flex flex-col gap-2 sm:flex-row"><input value={username} onChange={(event) => setUsername(event.target.value)} minLength={3} maxLength={20} pattern="[a-zA-Z0-9_]+" className="h-11 min-w-0 flex-1 rounded-xl border border-white/10 bg-[#12131a] px-3 text-sm outline-none focus:border-[#f9be4b]/60" aria-label="App username" data-testid="input-profile-username" /><button onClick={() => void saveUsername()} disabled={savingName || username === profile.username} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 text-xs font-semibold text-[#f7f0e4] hover:border-[#f9be4b]/50 disabled:opacity-45" data-testid="button-save-username">{savingName ? 'Saving…' : <><Check size={14} /> Save username</>}</button></div>{nameMessage && <p className="mt-2 text-xs text-[#42d1b1]" role="status" data-testid="status-username-save">{nameMessage}</p>}{uploadError && <p className="mt-2 text-xs text-[#ff9b90]" role="alert" data-testid="status-avatar-error">{uploadError}</p>}{uploading && <p className="mt-2 text-xs text-[#42d1b1]" role="status" data-testid="status-avatar-upload">Uploading profile photo…</p>}</div>
     </div></div>
     <div className="mt-5 grid gap-3 sm:grid-cols-3">{metrics.map(({ label, value, Icon }) => <div key={label} className="rounded-2xl border border-white/[0.08] bg-[#171821]/70 p-5" data-testid={`stat-profile-${label.toLowerCase().replaceAll(' ', '-')}`}><Icon size={18} className="text-[#f9be4b]" /><p className="mt-4 font-mono text-3xl font-bold" data-testid={`text-profile-${label.toLowerCase().replaceAll(' ', '-')}`}>{value}</p><p className="mt-1 text-xs font-bold uppercase tracking-[0.15em] text-[#777984]">{label}</p></div>)}</div>

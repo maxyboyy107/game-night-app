@@ -1,60 +1,94 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { saveCatalog } from '@workspace/api-client-react';
-import { createSeedCatalog, slugify, type CatalogState, type InventoryItem } from '../data/catalog';
+import { createSeedCatalog, normalizeCatalog, slugify, type CatalogState, type InventoryItem } from '../data/catalog';
 import type { Game, GameCategory } from '../data/games';
+import { readStoredCatalog, writeStoredCatalog } from '../lib/catalog-storage';
+import { useAppAuth } from '../contexts/AppAuthContext';
+import { getSupabaseClient, isSupabaseConfigured, type Json } from '../lib/supabase';
 
 export function useCatalog() {
-  const [catalog, setCatalog] = useState<CatalogState>(() => createSeedCatalog());
-  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const { user } = useAppAuth();
+  const userId = user?.id;
+  const [catalog, setCatalog] = useState<CatalogState>(() => readStoredCatalog());
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loaded');
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const catalogRef = useRef(catalog);
-  const catalogLoaded = useRef(false);
-  const loadVersion = useRef(0);
-  const saveTimer = useRef<number | undefined>(undefined);
-  const saveVersion = useRef(0);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const saveVersion = useRef(0);
 
   const loadCatalog = useCallback(async () => {
-    const version = ++loadVersion.current;
-    catalogLoaded.current = false;
-    setLoadState('loading');
     try {
-      const response = await fetch('/api/catalog', { credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) throw new Error('Catalog request failed');
-      const remoteCatalog = await response.json() as CatalogState;
-      if (version !== loadVersion.current) return;
-      catalogRef.current = remoteCatalog;
-      setCatalog(remoteCatalog);
-      catalogLoaded.current = true;
+      const localCatalog = readStoredCatalog();
+      catalogRef.current = localCatalog;
+      setCatalog(localCatalog);
+      if (isSupabaseConfigured) {
+        const client = getSupabaseClient();
+        if (!client) throw new Error('Supabase is configured but its client is unavailable.');
+        const { data, error } = await client
+          .from('catalog_state')
+          .select('catalog')
+          .eq('id', 'global')
+          .maybeSingle();
+        if (error) {
+          console.error('The global catalog could not be loaded from Supabase.', error);
+          setSaveState('error');
+          setLoadState('loaded');
+          return;
+        }
+        if (data) {
+          const remoteCatalog = normalizeCatalog(data.catalog);
+          catalogRef.current = remoteCatalog;
+          setCatalog(remoteCatalog);
+          try {
+            writeStoredCatalog(remoteCatalog);
+            setSaveState('saved');
+          } catch (storageError) {
+            console.error('The Supabase catalog could not be cached in this browser.', storageError);
+            setSaveState('error');
+          }
+        }
+      }
       setLoadState('loaded');
-    } catch {
-      if (version === loadVersion.current) setLoadState('error');
+    } catch (error) {
+      console.error('The local catalog could not be loaded.', error);
+      setLoadState('error');
     }
   }, []);
 
-  useEffect(() => {
-    void loadCatalog();
-    return () => { loadVersion.current += 1; };
-  }, [loadCatalog]);
-
   const queueSave = useCallback((next: CatalogState) => {
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    const version = ++saveVersion.current;
     setSaveState('saving');
-    saveTimer.current = window.setTimeout(() => {
-      saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
-        try {
-          await saveCatalog(next);
-          if (version === saveVersion.current) setSaveState('saved');
-        } catch {
-          if (version === saveVersion.current) setSaveState('error');
-        }
+    try {
+      writeStoredCatalog(next);
+    } catch (error) {
+      console.error('The local catalog could not be saved.', error);
+      setSaveState('error');
+      return;
+    }
+    if (!isSupabaseConfigured || !userId) {
+      setSaveState('saved');
+      return;
+    }
+    const client = getSupabaseClient();
+    const version = ++saveVersion.current;
+    saveQueue.current = saveQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (!client) throw new Error('Supabase is configured but its client is unavailable.');
+        const catalogJson = JSON.parse(JSON.stringify(next)) as Json;
+        const { error } = await client.from('catalog_state').upsert({
+          id: 'global',
+          catalog: catalogJson,
+          updated_by: userId,
+        }, { onConflict: 'id' });
+        if (error) throw error;
+        if (version === saveVersion.current) setSaveState('saved');
+      })
+      .catch((error: unknown) => {
+        console.error('The global catalog could not be saved to Supabase.', error);
+        if (version === saveVersion.current) setSaveState('error');
       });
-    }, 250);
-  }, []);
+  }, [userId]);
 
   const update = useCallback((change: (current: CatalogState) => CatalogState) => {
-    if (!catalogLoaded.current) return;
     const next = change(catalogRef.current);
     catalogRef.current = next;
     setCatalog(next);
@@ -96,6 +130,10 @@ export function useCatalog() {
   }), [update]);
   const addInventoryItem = useCallback((gameSlug: string, item: InventoryItem) => update((current) => ({ ...current, inventory: { ...current.inventory, [gameSlug]: [...(current.inventory[gameSlug] || []), item] } })), [update]);
   const removeInventoryItem = useCallback((gameSlug: string, itemId: string) => update((current) => ({ ...current, inventory: { ...current.inventory, [gameSlug]: (current.inventory[gameSlug] || []).filter((item) => item.id !== itemId) } })), [update]);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
 
   return { catalog, loadState, retryLoad: loadCatalog, saveState, retrySave, addCategory, removeCategory, addGame, updateGame, removeGame, addInventoryItem, removeInventoryItem, resetCatalog };
 }

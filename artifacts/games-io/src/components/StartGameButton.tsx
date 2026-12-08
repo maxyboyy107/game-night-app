@@ -1,14 +1,38 @@
 import { useState } from 'react';
 import { ArrowRight, Plus, X } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
-import { getProfile, startGameSession } from '@workspace/api-client-react';
+import { useAppAuth } from '../contexts/AppAuthContext';
+import { getProfile, startGameSession } from '../lib/static-api';
+import { useGameNight } from '../contexts/GameNightContext';
 import type { FamilyMember } from '@workspace/api-client-react';
 import type { Game } from '../data/games';
 
 type PlayerDraft = { name: string; familyMemberId: string | null };
+type ScorekeeperMode = NonNullable<Game['scorekeeperModes']>[number];
 
-export function StartGameButton({ game, signedIn, username }: { game: Game; signedIn: boolean; username: string }) {
+function describeScorekeeperMode(mode: ScorekeeperMode): string {
+  if (mode.strategy === 'winner') return 'winner only';
+  return mode.targetScore
+    ? `first to ${mode.targetScore}`
+    : `${mode.direction === 'lowest' ? 'lowest' : 'highest'} points win`;
+}
+
+export function StartGameButton({ game: catalogGame, signedIn, username }: { game: Game; signedIn: boolean; username: string }) {
   const [, setLocation] = useLocation();
+  const { user } = useAppAuth();
+  const gameNight = useGameNight();
+  const game = gameNight.currentNightId
+    ? {
+        ...catalogGame,
+        variations: gameNight.localGames.some(
+          (item) => item.game.slug === catalogGame.slug,
+        )
+          ? catalogGame.variations
+          : gameNight.enabledGames.find(
+                (item) => item.gameSlug === catalogGame.slug,
+              )?.variations || [],
+      }
+    : catalogGame;
   const [open, setOpen] = useState(false);
   const [accountName, setAccountName] = useState(username || 'You');
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
@@ -18,7 +42,6 @@ export function StartGameButton({ game, signedIn, username }: { game: Game; sign
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const activeMembers = familyMembers.filter((member) => member.isActive);
   const modes = game.scorekeeperModes?.length ? game.scorekeeperModes : [{ id: 'points', name: 'Points game', strategy: 'points' as const, direction: 'highest' as const }];
   const openDialog = () => {
     setModeId(modes[0].id);
@@ -28,12 +51,22 @@ export function StartGameButton({ game, signedIn, username }: { game: Game; sign
     setVariation('');
     setNote('');
     void getProfile().then((profile) => {
-      setAccountName(profile.username);
-      setFamilyMembers(profile.familyMembers || []);
+      setAccountName(
+        profile.username === 'Player'
+          ? user?.username || username || profile.username
+          : profile.username,
+      );
+      setFamilyMembers(gameNight.currentNightId
+        ? gameNight.familyProfiles.map((member) => ({ id: member.id, name: member.name, isActive: member.isActive, createdAt: member.createdAt }))
+        : profile.familyMembers || []);
     }).catch(() => setError('Family profiles could not be loaded. You can still add guest names.'));
   };
   const begin = async () => {
     if (!signedIn) return;
+    if (gameNight.currentNightId && gameNight.activePlayerIds.length === 0) {
+      setError('Choose active family profiles in Game Nights before starting this table.');
+      return;
+    }
     const playerInputs = [
       { name: accountName.trim() || 'You', isYou: true, familyMemberId: null },
       ...players.map((player) => ({ name: player.name.trim(), isYou: false, familyMemberId: player.familyMemberId })),
@@ -45,11 +78,17 @@ export function StartGameButton({ game, signedIn, username }: { game: Game; sign
     }
     setBusy(true); setError('');
     try {
-      const session = await startGameSession(game.slug, { modeId, variation: variation || null, note: note.trim() || null, players: playerInputs });
+      const session = await startGameSession(game.slug, { modeId, variation: variation || null, note: note.trim() || null, players: playerInputs }, game);
+      if (gameNight.currentNightId) {
+        window.localStorage.setItem(`game-night-session-link-v2:${session.id}`, JSON.stringify({
+          gameNightId: gameNight.currentNightId,
+        }));
+      }
       setLocation(`/game/${game.slug}/play/${session.id}`);
     } catch { setError('Could not start this saved game. Try again.'); }
     finally { setBusy(false); }
   };
+  const activeMembers = familyMembers.filter((member) => member.isActive && (!gameNight.currentNightId || gameNight.activePlayerIds.includes(member.id)));
   return <>
     {signedIn ? <button type="button" onClick={openDialog} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid={`button-start-game-${game.slug}`}><ArrowRight size={16} /> Start game</button> : <Link href="/sign-in" className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821]" data-testid={`link-start-game-sign-in-${game.slug}`}>Sign in to start a saved game <ArrowRight size={16} /></Link>}
     {open && <div className="fixed inset-0 z-40 grid place-items-center bg-[#090a0e]/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Start ${game.title}`} data-testid="dialog-start-game">
@@ -57,7 +96,7 @@ export function StartGameButton({ game, signedIn, username }: { game: Game; sign
         <div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">New table</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.05em]">Set up {game.title}</h2><p className="mt-1 text-sm text-[#898997]">Choose how this table keeps its score.</p></div><button onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/5" aria-label="Close" data-testid="button-close-start-game"><X size={17} /></button></div>
         <label className="mt-5 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#898997]">Scorekeeper mode</label>
         <select value={modeId} onChange={(event) => setModeId(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-[#12131a] px-3 text-sm text-[#f7f0e4] outline-none focus:border-[#f9be4b]/50" aria-label="Scorekeeper mode" data-testid="select-start-mode">
-          {modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name} · {mode.strategy === 'winner' ? 'winner only' : `${mode.direction === 'lowest' ? 'lowest' : 'highest'} points win`}</option>)}
+          {modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name} · {describeScorekeeperMode(mode)}</option>)}
         </select>
         {game.variations?.length ? <label className="mt-4 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#898997]">Variation <select value={variation} onChange={(event) => setVariation(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-[#12131a] px-3 text-sm font-normal normal-case tracking-normal text-[#f7f0e4] outline-none focus:border-[#f9be4b]/50" aria-label="Game variation" data-testid="select-start-variation"><option value="">Standard rules</option>{game.variations.map((item) => <option key={item} value={item}>{item}</option>)}</select></label> : null}
         <label className="mt-4 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#898997]">Table note <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="A house rule, a close call, a note for later…" className="mt-2 min-h-20 w-full resize-y rounded-lg border border-white/10 bg-[#12131a] px-3 py-2.5 text-sm font-normal normal-case tracking-normal text-[#f7f0e4] outline-none placeholder:text-[#777984] focus:border-[#f9be4b]/50" data-testid="input-start-note" /></label>

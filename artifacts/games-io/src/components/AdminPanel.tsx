@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Bold, Check, Download, Heading2, ImagePlus, Italic, List, ListOrdered, LockKeyhole, Plus, RotateCcw, Trash2, Underline, Upload, X } from 'lucide-react';
 import type { Game, GameCategory } from '../data/games';
 import type { InventoryItem } from '../data/catalog';
-import { exportCatalogBackup, restoreCatalogBackup } from '@workspace/api-client-react';
+import { exportCatalogBackup, restoreCatalogBackup } from '../lib/static-api';
 import type { CatalogBackup, ScorekeeperMode } from '@workspace/api-client-react';
 
 type AdminPanelProps = {
@@ -11,6 +11,7 @@ type AdminPanelProps = {
   games: Game[];
   inventory: Record<string, InventoryItem[]>;
   catalogSaveState: 'saved' | 'saving' | 'error';
+  catalogSyncConfigured: boolean;
   onRetryCatalogSave: () => void;
   unlocked: boolean;
   onUnlock: (password: string) => Promise<boolean>;
@@ -53,6 +54,8 @@ export function AdminPanel(props: AdminPanelProps) {
   const [newModeName, setNewModeName] = useState('');
   const [newModeStrategy, setNewModeStrategy] = useState<'points' | 'winner'>('points');
   const [newModeDirection, setNewModeDirection] = useState<'highest' | 'lowest'>('highest');
+  const [targetModeName, setTargetModeName] = useState('');
+  const [targetScoreDraft, setTargetScoreDraft] = useState('20');
   const [newVariation, setNewVariation] = useState('');
   const categoryList = useMemo(() => Object.values(props.categories), [props.categories]);
   const selected = props.games.find((game) => game.slug === selectedGame);
@@ -65,7 +68,7 @@ export function AdminPanel(props: AdminPanelProps) {
     try {
       const backup = await exportCatalogBackup();
       const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }));
-      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'games-io-catalog-backup.json'; anchor.click(); URL.revokeObjectURL(url);
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'game-night-catalog-backup.json'; anchor.click(); URL.revokeObjectURL(url);
       setBackupMessage('Catalog backup downloaded.');
     } catch { setBackupError('Catalog backup could not be exported.'); }
     finally { setBackupBusy(false); }
@@ -80,7 +83,7 @@ export function AdminPanel(props: AdminPanelProps) {
       await restoreCatalogBackup(backup);
       setBackupMessage('Catalog restored. Reloading the guide…');
       window.setTimeout(() => window.location.reload(), 700);
-    } catch { setBackupError('This file is not a valid games.io catalog backup.'); }
+    } catch { setBackupError('This file is not a valid game night :D catalog backup.'); }
     finally { setBackupBusy(false); if (catalogBackupInput.current) catalogBackupInput.current.value = ''; }
   };
   const saveMode = () => {
@@ -92,6 +95,30 @@ export function AdminPanel(props: AdminPanelProps) {
       : { id, name: newModeName.trim(), strategy: 'winner' };
     props.onUpdateGame(selected.slug, { scorekeeperModes: [...modes, mode] });
     setNewModeName(''); setBackupError('');
+  };
+  const saveTargetMode = () => {
+    if (!selected) return;
+    const targetScore = Number(targetScoreDraft);
+    if (!Number.isSafeInteger(targetScore) || targetScore < 1) {
+      setBackupError('Enter a positive whole-number target score.');
+      return;
+    }
+    const name = targetModeName.trim() || `First to ${targetScore}`;
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!id || modes.some((mode) => mode.id === id)) {
+      setBackupError('Choose a distinct scorekeeper name.');
+      return;
+    }
+    const mode: ScorekeeperMode = {
+      id,
+      name,
+      strategy: 'points',
+      direction: 'highest',
+      targetScore,
+    };
+    props.onUpdateGame(selected.slug, { scorekeeperModes: [...modes, mode] });
+    setTargetModeName('');
+    setBackupError('');
   };
   const saveVariation = () => {
     if (!selected || !newVariation.trim()) return;
@@ -122,8 +149,8 @@ export function AdminPanel(props: AdminPanelProps) {
     if (!selected || !inventoryName.trim()) return;
     setUploading(true);
     try {
-      const imagePath = inventoryFile ? await props.onUploadImage(inventoryFile) : undefined;
-      props.onAddInventory(selected.slug, { id: `${selected.slug}-${Date.now()}`, name: inventoryName.trim(), description: inventoryDescription.trim() || 'Table item', imagePath });
+      const imageDataUrl = inventoryFile ? await props.onUploadImage(inventoryFile) : undefined;
+      props.onAddInventory(selected.slug, { id: `${selected.slug}-${Date.now()}`, name: inventoryName.trim(), description: inventoryDescription.trim() || 'Table item', imageDataUrl });
       setInventoryName(''); setInventoryDescription(''); setInventoryImage(''); setInventoryFile(undefined);
     } catch {
       setPasswordError('The image could not be uploaded. Try again.');
@@ -160,7 +187,7 @@ export function AdminPanel(props: AdminPanelProps) {
       const path = await props.onUploadImage(file);
       const field = articleInput.current;
       const offset = field?.selectionStart ?? (selected.articleMarkdown || '').length;
-      const insertion = `![${file.name.replace(/\.[^.]+$/, '')}](/api/storage${path})`;
+      const insertion = `![${file.name.replace(/\.[^.]+$/, '')}](${path})`;
       const value = selected.articleMarkdown || '';
       updateArticle(`${value.slice(0, offset)}${value ? '\n\n' : ''}${insertion}${value.slice(offset)}`);
     } catch { setArticleError('The article image could not be uploaded. Try again.'); }
@@ -171,7 +198,7 @@ export function AdminPanel(props: AdminPanelProps) {
     <div className="fixed inset-0 z-40 flex justify-end bg-[#090a0e]/75 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Admin panel">
       <div className="h-full w-full max-w-[700px] overflow-y-auto border-l border-white/[0.1] bg-[#12131a] shadow-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.08] bg-[#12131a]/95 px-5 py-5 backdrop-blur sm:px-8">
-          <div><p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f9be4b]">Local prototype</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.05em]">Admin field desk</h2></div>
+          <div><p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#f9be4b]">Catalog editor</p><h2 className="mt-1 text-2xl font-semibold tracking-[-0.05em]">Admin field desk</h2></div>
           <button type="button" onClick={props.onClose} className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 text-[#a2a2ae] hover:text-[#f7f0e4]" aria-label="Close admin panel" data-testid="button-close-admin"><X size={18} /></button>
         </div>
         {!props.unlocked ? (
@@ -179,7 +206,7 @@ export function AdminPanel(props: AdminPanelProps) {
             <div className="w-full max-w-sm rounded-2xl border border-white/[0.09] bg-[#171821] p-6 text-center">
               <LockKeyhole className="mx-auto text-[#f9be4b]" size={30} />
               <h3 className="mt-5 text-xl font-semibold">Unlock the field desk</h3>
-              <p className="mt-2 text-sm leading-6 text-[#898997]">Sign-in and a server-verified admin password are required before anything can be changed.</p>
+              <p className="mt-2 text-sm leading-6 text-[#898997]">This browser-only admin gate is for local editing convenience; use Supabase authorization before sharing data across devices.</p>
               <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && unlock()} placeholder="Admin password" className="mt-6 h-11 w-full rounded-xl border border-white/10 bg-[#12131a] px-3 text-sm text-[#f7f0e4] outline-none focus:border-[#f9be4b]/60" aria-label="Admin password" data-testid="input-admin-password" />
               {passwordError && <p className="mt-2 text-left text-xs text-[#ff9b90]">{passwordError}</p>}
               <button type="button" onClick={unlock} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#f9be4b] text-sm font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="button-unlock-admin"><LockKeyhole size={15} /> Unlock locally</button>
@@ -187,7 +214,9 @@ export function AdminPanel(props: AdminPanelProps) {
           </div>
         ) : (
           <div className="space-y-10 px-5 py-7 sm:px-8">
-             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#42d1b1]/25 bg-[#42d1b1]/[0.07] px-4 py-3 text-xs text-[#b7eadf]"><Check size={15} /><span>Admin session active</span><span className="ml-auto" role="status" data-testid="status-catalog-save">{props.catalogSaveState === 'saving' ? 'Saving to Replit Database…' : props.catalogSaveState === 'error' ? 'Save failed' : 'Saved to Replit Database'}</span>{props.catalogSaveState === 'error' && <button type="button" onClick={props.onRetryCatalogSave} className="rounded-lg border border-[#ff9b90]/30 px-2 py-1 font-semibold text-[#ff9b90]" data-testid="button-retry-catalog-save">Retry save</button>}<span className="rounded-full bg-[#42d1b1]/20 px-2 py-1 font-mono text-[10px] text-[#42d1b1]">ADMIN</span></div>
+            {props.catalogSyncConfigured && props.catalogSaveState === 'error' && <p className="rounded-xl border border-[#ff9b90]/20 bg-[#ff9b90]/[0.06] px-4 py-3 text-xs leading-5 text-[#ffb5ac]" role="alert" data-testid="status-catalog-sync-error">Catalog sync failed. Check your connection and confirm this account has the Supabase catalog_admin claim; local edits remain in this browser when local storage is available.</p>}
+            {selected && <section className="rounded-2xl border border-[#f9be4b]/20 bg-[#302718]/20 p-4" data-testid="section-first-to-scorekeeper"><SectionLabel>First to X · {selected.title}</SectionLabel><p className="mb-3 text-xs leading-5 text-[#898997]">Add a points mode that records a win when a player reaches its target.</p><div className="grid gap-2 sm:grid-cols-[1fr_130px_auto]"><input value={targetModeName} onChange={(event) => setTargetModeName(event.target.value)} maxLength={48} placeholder={`First to ${targetScoreDraft}`} className="admin-input" aria-label="First to X mode name" data-testid="input-first-to-mode-name" /><input type="number" min="1" step="1" value={targetScoreDraft} onChange={(event) => setTargetScoreDraft(event.target.value)} className="admin-input" aria-label="First to X target score" data-testid="input-first-to-target-score" /><button type="button" onClick={saveTargetMode} className="admin-action disabled:opacity-40" data-testid="button-add-first-to-mode"><Plus size={14} /> Add mode</button></div></section>}
+             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#42d1b1]/25 bg-[#42d1b1]/[0.07] px-4 py-3 text-xs text-[#b7eadf]"><Check size={15} /><span>Admin session active</span><span className="ml-auto" role="status" data-testid="status-catalog-save">{props.catalogSaveState === 'saving' ? 'Saving in this browser…' : props.catalogSaveState === 'error' ? 'Save failed' : 'Saved in this browser'}</span>{props.catalogSaveState === 'error' && <button type="button" onClick={props.onRetryCatalogSave} className="rounded-lg border border-[#ff9b90]/30 px-2 py-1 font-semibold text-[#ff9b90]" data-testid="button-retry-catalog-save">Retry save</button>}<span className="rounded-full bg-[#42d1b1]/20 px-2 py-1 font-mono text-[10px] text-[#42d1b1]">ADMIN</span></div>
              <section className="rounded-2xl border border-white/[0.08] bg-[#171821]/60 p-4"><SectionLabel>Catalog backup</SectionLabel><p className="mb-3 text-xs leading-5 text-[#898997]">Export or restore the catalog, including game mode and variation configuration.</p><div className="flex flex-wrap gap-2"><button type="button" disabled={backupBusy} onClick={() => void exportBackup()} className="admin-action disabled:opacity-50" data-testid="button-export-catalog"><Download size={15} /> Export catalog</button><button type="button" disabled={backupBusy} onClick={() => catalogBackupInput.current?.click()} className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-semibold text-[#c2c0c0] hover:border-[#42d1b1]/50 hover:text-[#42d1b1] disabled:opacity-50" data-testid="button-import-catalog"><Upload size={15} /> Import catalog</button><input ref={catalogBackupInput} type="file" accept="application/json,.json" className="hidden" onChange={(event) => void importBackup(event.target.files?.[0])} aria-label="Import catalog backup" /></div>{backupMessage && <p className="mt-3 text-xs text-[#42d1b1]" role="status" data-testid="status-catalog-backup">{backupMessage}</p>}{backupError && <p className="mt-3 text-xs text-[#ff9b90]" role="alert" data-testid="status-catalog-backup-error">{backupError}</p>}</section>
             <section><SectionLabel>Add a category</SectionLabel><div className="grid gap-2 sm:grid-cols-2"><input value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Category name" className="admin-input" data-testid="input-category-name" /><input value={categoryDescription} onChange={(event) => setCategoryDescription(event.target.value)} placeholder="Short description" className="admin-input" data-testid="input-category-description" /><input type="color" value={categoryColor} onChange={(event) => setCategoryColor(event.target.value)} className="admin-input h-11 p-1" aria-label="Category color" data-testid="input-category-color" /><select value={categoryParent} onChange={(event) => setCategoryParent(event.target.value)} className="admin-input" aria-label="Parent category" data-testid="select-category-parent"><option value="">Primary shelf</option>{categoryList.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select></div><button type="button" onClick={addCategory} className="admin-action mt-3" data-testid="button-add-category"><Plus size={15} /> Add category</button><div className="mt-4 space-y-2">{categoryList.map((category) => <div key={category.slug} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#171821] px-3 py-2.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: category.color }} /><span className="min-w-0 flex-1 truncate text-sm">{category.name}</span><button type="button" onClick={() => props.onRemoveCategory(category.slug)} className="text-[#777984] hover:text-[#ff9b90]" aria-label={`Remove ${category.name}`} data-testid={`button-remove-category-${category.slug}`}><Trash2 size={14} /></button></div>)}</div></section>
             <section><SectionLabel>Add a game article</SectionLabel><div className="grid gap-2 sm:grid-cols-2"><input value={newGame.title} onChange={(event) => setNewGame({ ...newGame, title: event.target.value })} placeholder="Title" className="admin-input" data-testid="input-game-title" /><input value={newGame.slug} onChange={(event) => setNewGame({ ...newGame, slug: event.target.value })} placeholder="Slug" className="admin-input" data-testid="input-game-slug" /><input value={newGame.description} onChange={(event) => setNewGame({ ...newGame, description: event.target.value })} placeholder="Description" className="admin-input sm:col-span-2" data-testid="input-game-description" /><input value={newGame.players} onChange={(event) => setNewGame({ ...newGame, players: event.target.value })} placeholder="Players" className="admin-input" data-testid="input-game-players" /><input value={newGame.duration} onChange={(event) => setNewGame({ ...newGame, duration: event.target.value })} placeholder="Play time" className="admin-input" data-testid="input-game-duration" /><input value={newGame.setup} onChange={(event) => setNewGame({ ...newGame, setup: event.target.value })} placeholder="Setup time" className="admin-input" data-testid="input-game-setup" /><input value={newGame.age} onChange={(event) => setNewGame({ ...newGame, age: event.target.value })} placeholder="Age recommendation" className="admin-input" data-testid="input-game-age" /><textarea value={newGame.objective} onChange={(event) => setNewGame({ ...newGame, objective: event.target.value })} placeholder="Objective" className="admin-input min-h-20 sm:col-span-2" data-testid="input-game-objective" /><textarea value={newGame.rules.join('\n')} onChange={(event) => setNewGame({ ...newGame, rules: event.target.value.split('\n').filter(Boolean) })} placeholder="Rules, one per line" className="admin-input min-h-24 sm:col-span-2" data-testid="input-game-rules" /><textarea value={newGame.equipment.join('\n')} onChange={(event) => setNewGame({ ...newGame, equipment: event.target.value.split('\n').filter(Boolean) })} placeholder="Equipment, one per line" className="admin-input min-h-20 sm:col-span-2" data-testid="input-game-equipment" /></div><div className="mt-3 flex flex-wrap gap-2">{categoryList.map((category) => <button type="button" key={category.slug} onClick={() => setNewGame({ ...newGame, categorySlugs: newGame.categorySlugs.includes(category.slug) ? newGame.categorySlugs.filter((item) => item !== category.slug) : [...newGame.categorySlugs, category.slug] })} className={`rounded-full border px-3 py-1.5 text-xs ${newGame.categorySlugs.includes(category.slug) ? 'border-[#f9be4b] bg-[#f9be4b]/10 text-[#f9be4b]' : 'border-white/10 text-[#898997]'}`}>{category.name}</button>)}</div><button type="button" onClick={addGame} className="admin-action mt-3" data-testid="button-add-game"><Plus size={15} /> Add article</button></section>
@@ -207,7 +236,7 @@ export function AdminPanel(props: AdminPanelProps) {
               {articleError && <p role="alert" className="mt-2 text-xs text-[#ff9b90]" data-testid="status-article-upload-error">{articleError}</p>}
               <p className="mt-2 text-[11px] text-[#777984]" data-testid="text-article-markdown-help">Markdown preview is rendered as safe text. Images are uploaded to App Storage.</p></div>
               <button type="button" onClick={() => props.onRemoveGame(selected.slug)} className="flex items-center gap-2 text-xs font-semibold text-[#ff9b90] hover:text-[#ffb5ac]" data-testid="button-remove-game"><Trash2 size={14} /> Remove article</button></div>}</section>
-            <section><SectionLabel>Add inventory to {selected?.title || 'a game'}</SectionLabel><div className="grid gap-2 sm:grid-cols-[1fr_1fr]"><input value={inventoryName} onChange={(event) => setInventoryName(event.target.value)} placeholder="Item name" className="admin-input" data-testid="input-inventory-name" /><input value={inventoryDescription} onChange={(event) => setInventoryDescription(event.target.value)} placeholder="Type or description" className="admin-input" data-testid="input-inventory-description" /></div><input ref={imageInput} type="file" accept="image/*" onChange={(event) => readImage(event.target.files?.[0])} className="mt-2 block w-full text-xs text-[#898997] file:mr-3 file:rounded-lg file:border-0 file:bg-[#f9be4b] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#171821]" aria-label="Upload inventory image" data-testid="input-inventory-image" />{inventoryImage && <div className="mt-3 flex items-center gap-3 text-xs text-[#42d1b1]"><img src={inventoryImage} alt="Inventory preview" className="h-12 w-12 rounded-lg object-cover" /><span>Image ready to upload</span></div>}<button type="button" onClick={() => void addInventory()} disabled={!selected || uploading} className="admin-action mt-3 disabled:opacity-40" data-testid="button-add-inventory"><ImagePlus size={15} /> {uploading ? 'Uploading…' : 'Add item'}</button><div className="mt-4 space-y-2">{(selected ? props.inventory[selected.slug] || [] : []).map((item) => <div key={item.id} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#171821] px-3 py-2"><div className="h-9 w-9 overflow-hidden rounded-lg bg-[#24232a]">{(item.imagePath || item.imageDataUrl) && <img src={item.imagePath ? `/api/storage${item.imagePath}` : item.imageDataUrl} alt="" className="h-full w-full object-cover" />}</div><span className="min-w-0 flex-1 truncate text-sm">{item.name}</span><button type="button" onClick={() => selected && props.onRemoveInventory(selected.slug, item.id)} className="text-[#777984] hover:text-[#ff9b90]" aria-label={`Remove ${item.name}`} data-testid={`button-admin-remove-inventory-${item.id}`}><Trash2 size={14} /></button></div>)}</div></section>
+            <section><SectionLabel>Add inventory to {selected?.title || 'a game'}</SectionLabel><div className="grid gap-2 sm:grid-cols-[1fr_1fr]"><input value={inventoryName} onChange={(event) => setInventoryName(event.target.value)} placeholder="Item name" className="admin-input" data-testid="input-inventory-name" /><input value={inventoryDescription} onChange={(event) => setInventoryDescription(event.target.value)} placeholder="Type or description" className="admin-input" data-testid="input-inventory-description" /></div><input ref={imageInput} type="file" accept="image/*" onChange={(event) => readImage(event.target.files?.[0])} className="mt-2 block w-full text-xs text-[#898997] file:mr-3 file:rounded-lg file:border-0 file:bg-[#f9be4b] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#171821]" aria-label="Upload inventory image" data-testid="input-inventory-image" />{inventoryImage && <div className="mt-3 flex items-center gap-3 text-xs text-[#42d1b1]"><img src={inventoryImage} alt="Inventory preview" className="h-12 w-12 rounded-lg object-cover" /><span>Image ready to save locally</span></div>}<button type="button" onClick={() => void addInventory()} disabled={!selected || uploading} className="admin-action mt-3 disabled:opacity-40" data-testid="button-add-inventory"><ImagePlus size={15} /> {uploading ? 'Saving…' : 'Add item'}</button><div className="mt-4 space-y-2">{(selected ? props.inventory[selected.slug] || [] : []).map((item) => <div key={item.id} className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#171821] px-3 py-2"><div className="h-9 w-9 overflow-hidden rounded-lg bg-[#24232a]">{(item.imageDataUrl || item.imagePath?.startsWith('data:image/') || item.imagePath?.startsWith('https://')) && <img src={item.imageDataUrl || item.imagePath || ''} alt="" className="h-full w-full object-cover" />}</div><span className="min-w-0 flex-1 truncate text-sm">{item.name}</span><button type="button" onClick={() => selected && props.onRemoveInventory(selected.slug, item.id)} className="text-[#777984] hover:text-[#ff9b90]" aria-label={`Remove ${item.name}`} data-testid={`button-admin-remove-inventory-${item.id}`}><Trash2 size={14} /></button></div>)}</div></section>
              <button type="button" onClick={() => { if (window.confirm('This permanently replaces the saved catalog in the current environment with starter data. Profiles, favorites, saved games, and uploaded images will remain. Continue?')) props.onReset(); }} className="flex items-center gap-2 text-xs font-semibold text-[#777984] hover:text-[#f9be4b]" data-testid="button-reset-catalog"><RotateCcw size={14} /> Reset starter catalog</button>
           </div>
         )}
