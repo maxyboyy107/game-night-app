@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ElementType, type ReactNode } from 'react';
 
 function safeImageSource(source: string) {
   const trimmed = source.trim();
@@ -6,19 +6,21 @@ function safeImageSource(source: string) {
   return '';
 }
 
-export function ArticleMarkdown({ markdown }: { markdown?: string }) {
+export function ArticleMarkdown({ markdown, compact = false }: { markdown?: string; compact?: boolean }) {
   const blocks = useMemo(() => (markdown || '').split(/\n{2,}/).map((block) => block.trim()).filter(Boolean), [markdown]);
   if (!blocks.length) return null;
-  return <section className="mt-12 border-t border-white/[0.09] pt-10" data-testid="section-article-markdown">
-    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">From the field desk</p>
-    <div className="article-copy mt-5 space-y-4" data-testid="content-article-markdown">
+  return <section className={compact ? '' : 'mt-12 border-t border-white/[0.09] pt-10'} data-testid="section-article-markdown">
+    {!compact && <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">From the field desk</p>}
+    <div className={`article-copy ${compact ? 'mt-2' : 'mt-5'} space-y-4`} data-testid="content-article-markdown">
       {blocks.map((block, index) => {
-        const heading = /^(#{1,3})\s+(.+)$/.exec(block);
+        const heading = /^(#{1,6})\s+(.+)$/.exec(block);
         const image = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(block);
         if (heading) {
+          const level = heading[1].length;
           const text = heading[2];
-          const Tag = heading[1].length === 1 ? 'h2' : heading[1].length === 2 ? 'h3' : 'h4';
-          return <Tag key={index} className="pt-3 text-2xl font-semibold tracking-[-0.05em]" data-testid={`article-heading-${index}`}>{text}</Tag>;
+          const Tag = `h${level}` as ElementType;
+          const headingSize = ['text-3xl', 'text-2xl', 'text-xl', 'text-lg', 'text-base', 'text-sm'][level - 1];
+          return <Tag key={index} className={`pt-2 font-semibold tracking-[-0.04em] ${headingSize}`} data-testid={`article-heading-${index}`}>{inlineMarkup(text, `heading-${index}`)}</Tag>;
         }
         if (image) {
           const src = safeImageSource(image[2]);
@@ -39,11 +41,23 @@ export function ArticleMarkdown({ markdown }: { markdown?: string }) {
 }
 
 function inlineMarkup(text: string, key: string): ReactNode {
-  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|__[^_]+__|\+\+[^+]+\+\+)/g);
+  const tokens = text.split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|__[^_]+__|\+\+[^+]+\+\+)/g);
   return tokens.map((token, index) => {
+    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+    if (link) {
+      const href = safeLinkHref(link[2]);
+      return href
+        ? <a key={`${key}-${index}`} href={href} target={/^https?:\/\//i.test(href) ? '_blank' : undefined} rel={/^https?:\/\//i.test(href) ? 'noopener noreferrer' : undefined} className="text-[#f9be4b] underline decoration-[#f9be4b]/40 underline-offset-2 hover:decoration-[#f9be4b]">{inlineMarkup(link[1], `${key}-${index}-link`)}</a>
+        : link[1];
+    }
     if (token.startsWith('++') && token.endsWith('++')) return <u key={`${key}-${index}`}>{token.slice(2, -2)}</u>;
     if (token.startsWith('**') || token.startsWith('__')) return <strong key={`${key}-${index}`}>{token.slice(2, -2)}</strong>;
     if ((token.startsWith('*') && token.endsWith('*')) || (token.startsWith('_') && token.endsWith('_'))) return <em key={`${key}-${index}`}>{token.slice(1, -1)}</em>;
     return token;
   });
+}
+
+function safeLinkHref(value: string): string {
+  const href = value.trim();
+  return /^(https?:\/\/|mailto:|\/(?!\/)|#|\.\.?\/)/i.test(href) ? href : '';
 }
