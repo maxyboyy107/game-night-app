@@ -24,6 +24,37 @@ export * from './favoriteResponse';
 export * from './favoriteUpdate';
 export * from './game';
 export * from './gameCategory';
+<<<<<<< HEAD
+=======
+export * from './gameNightCreateInput';
+export * from './gameNightCreateInputAccessMode';
+export * from './gameNightDetail';
+export * from './gameNightGameInput';
+export * from './gameNightGameSelection';
+export * from './gameNightHouseRules';
+export * from './gameNightHouseRulesInput';
+export * from './gameNightInvitation';
+export * from './gameNightInvitationAccessMode';
+export * from './gameNightInviteInput';
+export * from './gameNightJoinInput';
+export * from './gameNightJoinResponse';
+export * from './gameNightJoinResponseStatus';
+export * from './gameNightList';
+export * from './gameNightLocalGame';
+export * from './gameNightLocalGameInput';
+export * from './gameNightMember';
+export * from './gameNightMemberRole';
+export * from './gameNightMembershipAction';
+export * from './gameNightMembershipActionAction';
+export * from './gameNightMemberStatus';
+export * from './gameNightProfile';
+export * from './gameNightProfileInput';
+export * from './gameNightProfileUpdate';
+export * from './gameNightSummary';
+export * from './gameNightSummaryAccessMode';
+export * from './gameNightSummaryRole';
+export * from './gameNightVariationNode';
+>>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 export * from './gameSession';
 export * from './gameSessionFinish';
 export * from './gameSessionInput';
@@ -38,6 +69,10 @@ export * from './historicalGameInput';
 export * from './inventoryItem';
 export * from './leaderboard';
 export * from './leaderboardEntry';
+<<<<<<< HEAD
+=======
+export * from './leaderboardScope';
+>>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 export * from './leaderboardScoreDirection';
 export * from './leaderboardStrategy';
 export * from './profileAvatarUpdate';

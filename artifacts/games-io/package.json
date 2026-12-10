@@ -77,7 +77,11 @@
   },
   "dependencies": {
     "@clerk/react": "^6.16.1",
+<<<<<<< HEAD
     "@clerk/themes": "^2.4.57",
     "@supabase/supabase-js": "^2.120.0"
+=======
+    "@clerk/themes": "^2.4.57"
+>>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   }
 }
