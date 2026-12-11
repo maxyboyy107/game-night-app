@@ -6,10 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LeaderboardEntry } from './leaderboardEntry';
-<<<<<<< HEAD
-=======
-import type { LeaderboardScope } from './leaderboardScope';
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 import type { LeaderboardScoreDirection } from './leaderboardScoreDirection';
 import type { LeaderboardStrategy } from './leaderboardStrategy';
 
@@ -19,11 +15,5 @@ export interface Leaderboard {
   strategy: LeaderboardStrategy;
   /** @nullable */
   scoreDirection: LeaderboardScoreDirection;
-<<<<<<< HEAD
-=======
-  scope: LeaderboardScope;
-  /** @nullable */
-  gameNightId: string | null;
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   entries: LeaderboardEntry[];
 }

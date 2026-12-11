@@ -10,10 +10,6 @@ import type { SessionPlayerInput } from './sessionPlayerInput';
 export interface GameSessionInput {
   /** @minLength 1 */
   modeId: string;
-<<<<<<< HEAD
-=======
-  gameNightId: string;
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   /** @nullable */
   variation?: string | null;
   /**

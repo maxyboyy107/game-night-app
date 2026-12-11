@@ -1,26 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
-<<<<<<< HEAD
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, familyMembersTable, gameFavoritesTable, gameSessionsTable, userProfilesTable, type SessionPlayerScore } from "@workspace/db";
-=======
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { Router, type IRouter, type Request, type Response } from "express";
-import {
-  db,
-  familyMembersTable,
-  gameFavoritesTable,
-  gameNightGamesTable,
-  gameNightLocalGamesTable,
-  gameNightMembershipsTable,
-  gameNightProfilesTable,
-  gameNightsTable,
-  gameSessionsTable,
-  userProfilesTable,
-  type SessionPlayerScore,
-  type GameNightVariationNode,
-} from "@workspace/db";
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 import type { Game, ScorekeeperMode } from "@workspace/catalog";
 import {
   CreateHistoricalGameBody,
@@ -38,17 +19,8 @@ import {
   FinishGameSessionResponse,
   GetFamilyMemberHistoryParams,
   GetFamilyMemberHistoryResponse,
-<<<<<<< HEAD
   GetGameSessionParams,
   GetGameSessionResponse,
-=======
-  GetFamilyGameLeaderboardParams,
-  GetFamilyGameLeaderboardResponse,
-  GetGameSessionParams,
-  GetGameSessionResponse,
-  GetGlobalGameLeaderboardParams,
-  GetGlobalGameLeaderboardResponse,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   GetProfileResponse,
   ProfileBackup,
   RestoreProfileBackupBody,
@@ -149,20 +121,11 @@ async function restoreProfileBackupData(userId: string, backup: ProfileBackup): 
       id: game.id,
       userId,
       gameSlug: game.gameSlug,
-<<<<<<< HEAD
-=======
-      gameNightId: game.gameNightId ?? null,
-      localGameId: game.localGameId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
       gameTitle: game.gameTitle ?? null,
       scorekeeperModeId: game.modeId,
       scorekeeperModeName: game.modeName,
       scorekeeperStrategy: game.strategy,
       scoreDirection: game.scoreDirection ?? "highest",
-<<<<<<< HEAD
-=======
-      scorekeeperTarget: game.scorekeeperTarget ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
       variation: game.variation,
       note: game.note,
       source: game.source,
@@ -249,7 +212,6 @@ async function gameTitles(): Promise<Record<string, string>> {
   return Object.fromEntries(catalog.games.map((game) => [game.slug, game.title]));
 }
 
-<<<<<<< HEAD
 async function gameAndMode(gameSlug: string, modeId: string): Promise<{ game: Game; mode: ScorekeeperMode } | null> {
   const catalog = await loadCatalogState();
   const game = catalog.games.find((candidate) => candidate.slug === gameSlug);
@@ -260,82 +222,6 @@ async function gameAndMode(gameSlug: string, modeId: string): Promise<{ game: Ga
 async function sessionResponse(row: typeof gameSessionsTable.$inferSelect, titles: Record<string, string>) {
   const strategy = row.scorekeeperStrategy === "winner" ? "winner" : "points";
   const scoreDirection = strategy === "winner" ? null : row.scoreDirection === "lowest" ? "lowest" : "highest";
-=======
-async function gameAndMode(gameSlug: string, modeId: string, gameNightId?: string): Promise<{ game: Game; mode: ScorekeeperMode; localGameId?: string } | null> {
-  if (gameNightId) {
-    const [localGame] = await db.select().from(gameNightLocalGamesTable).where(and(
-      eq(gameNightLocalGamesTable.gameNightId, gameNightId),
-      eq(gameNightLocalGamesTable.slug, gameSlug),
-    ));
-    const localMode = localGame?.scorekeeperModes.find((candidate) => candidate.id === modeId);
-    if (localGame && localMode) {
-      return {
-        game: {
-          slug: localGame.slug,
-          title: localGame.title,
-          alternateNames: [],
-          categorySlugs: [],
-          eyebrow: "Game Night local game",
-          description: localGame.description,
-          players: `${localGame.minPlayers}–${localGame.maxPlayers} players`,
-          setup: "",
-          age: "",
-          duration: "",
-          equipment: [],
-          objective: localGame.description,
-          rules: localGame.rules.split("\n").filter(Boolean),
-          accent: "#f9be4b",
-          icon: "★",
-          scorekeeperModes: localGame.scorekeeperModes,
-          variations: localGame.variations,
-        },
-        mode: localMode,
-        localGameId: localGame.id,
-      };
-    }
-  }
-  const catalog = await loadCatalogState();
-  const game = catalog.games.find((candidate) => candidate.slug === gameSlug);
-  const mode = game?.scorekeeperModes?.find((candidate) => candidate.id === modeId);
-  if (game && mode) return { game, mode };
-  return null;
-}
-
-function flattenVariationPaths(nodes: GameNightVariationNode[], prefix = ""): string[] {
-  return nodes.flatMap((node) => {
-    const path = prefix ? `${prefix} / ${node.name}` : node.name;
-    return [path, ...flattenVariationPaths(node.children || [], path)];
-  });
-}
-
-async function validateGameNightGame(gameNightId: string, gameSlug: string, localGameId?: string): Promise<boolean> {
-  if (localGameId) return true;
-  const [selection] = await db.select({ id: gameNightGamesTable.id }).from(gameNightGamesTable).where(and(
-    eq(gameNightGamesTable.gameNightId, gameNightId),
-    eq(gameNightGamesTable.gameSlug, gameSlug),
-  ));
-  return Boolean(selection);
-}
-
-async function isAllowedVariation(gameNightId: string | null | undefined, gameSlug: string, variation: string | null | undefined, available: string[] = []): Promise<boolean> {
-  if (!variation) return true;
-  if (available.includes(variation)) return true;
-  if (!gameNightId) return false;
-  const [selection] = await db.select().from(gameNightGamesTable).where(and(
-    eq(gameNightGamesTable.gameNightId, gameNightId),
-    eq(gameNightGamesTable.gameSlug, gameSlug),
-  ));
-  return Boolean(selection && flattenVariationPaths(selection.variationTree).includes(variation));
-}
-
-async function sessionResponse(row: typeof gameSessionsTable.$inferSelect, titles: Record<string, string>) {
-  const strategy: ScorekeeperMode["strategy"] = row.scorekeeperStrategy === "winner"
-    ? "winner"
-    : row.scorekeeperStrategy === "first_to"
-      ? "first_to"
-      : "points";
-  const scoreDirection = strategy === "points" ? (row.scoreDirection === "lowest" ? "lowest" : "highest") : null;
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const numericScores = row.players.map((player) => player.score).filter((score): score is number => typeof score === "number");
   const winningScore = scoreDirection === "lowest" ? Math.min(...numericScores) : Math.max(...numericScores);
   const players = row.players.map((player) => ({
@@ -343,10 +229,6 @@ async function sessionResponse(row: typeof gameSessionsTable.$inferSelect, title
     score: strategy === "winner" ? null : player.score ?? 0,
     isWinner: typeof player.isWinner === "boolean" ? player.isWinner : strategy === "points" && player.score === winningScore,
     familyMemberId: player.familyMemberId ?? null,
-<<<<<<< HEAD
-=======
-    gameNightProfileId: player.gameNightProfileId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   }));
   const winnerName = row.winnerName || players.filter((player) => player.isWinner).map((player) => player.name).join(" / ") || null;
   const playedAt = row.finishedAt ?? row.startedAt;
@@ -365,12 +247,6 @@ async function sessionResponse(row: typeof gameSessionsTable.$inferSelect, title
     modeName: row.scorekeeperModeName,
     strategy,
     scoreDirection,
-<<<<<<< HEAD
-=======
-    scorekeeperTarget: row.scorekeeperTarget,
-    gameNightId: row.gameNightId,
-    localGameId: row.localGameId,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     variation: row.variation,
     note: row.note,
     source: row.source === "historical" ? "historical" : "live",
@@ -408,28 +284,16 @@ async function buildProfile(userId: string) {
   });
 }
 
-<<<<<<< HEAD
 function validPlayers(players: SessionPlayerScore[], options: { requireYou: boolean; strategy: "points" | "winner"; requireResults: boolean }): boolean {
   const youCount = players.filter((player) => player.isYou).length;
   const hasValidScores = players.every((player) => options.strategy === "points"
-=======
-function validPlayers(players: SessionPlayerScore[], options: { requireYou: boolean; strategy: ScorekeeperMode["strategy"]; requireResults: boolean }): boolean {
-  const youCount = players.filter((player) => player.isYou).length;
-  const hasValidScores = players.every((player) => options.strategy !== "winner"
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     ? (options.requireResults ? Number.isInteger(player.score) : player.score === null || Number.isInteger(player.score))
     : player.score === null);
   const hasWinner = players.some((player) => player.isWinner);
   return players.length >= 2 && players.length <= 8
     && (options.requireYou ? youCount === 1 : youCount <= 1)
-<<<<<<< HEAD
     && players.every((player) => !player.isYou || !player.familyMemberId)
     && new Set(players.map((player) => player.familyMemberId).filter(Boolean)).size === players.filter((player) => player.familyMemberId).length
-=======
-    && players.every((player) => !player.isYou || (!player.familyMemberId && !player.gameNightProfileId))
-    && new Set(players.map((player) => player.familyMemberId).filter(Boolean)).size === players.filter((player) => player.familyMemberId).length
-    && new Set(players.map((player) => player.gameNightProfileId).filter(Boolean)).size === players.filter((player) => player.gameNightProfileId).length
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     && players.every((player) => typeof player.name === "string" && player.name.trim().length > 0 && player.name.trim().length <= 32
       && (player.isWinner === undefined || typeof player.isWinner === "boolean"))
     && hasValidScores
@@ -447,33 +311,13 @@ async function loadOwnedFamilyMembers(userId: string, players: SessionPlayerScor
   return new Map(rows.map((member) => [member.id, member]));
 }
 
-<<<<<<< HEAD
-=======
-async function loadGameNightProfiles(gameNightId: string, players: SessionPlayerScore[], requireActive: boolean) {
-  const ids = [...new Set(players.map((player) => player.gameNightProfileId).filter((id): id is string => Boolean(id)))];
-  if (!ids.length) return new Map<string, typeof gameNightProfilesTable.$inferSelect>();
-  const rows = await db.select().from(gameNightProfilesTable).where(and(
-    eq(gameNightProfilesTable.gameNightId, gameNightId),
-    inArray(gameNightProfilesTable.id, ids),
-  ));
-  if (rows.length !== ids.length || (requireActive && rows.some((profile) => !profile.isActive))) return null;
-  return new Map(rows.map((profile) => [profile.id, profile]));
-}
-
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 function completedResults(players: SessionPlayerScore[], mode: ScorekeeperMode) {
   const normalized = players.map((player) => ({
     ...player,
     name: player.name.trim(),
     familyMemberId: player.familyMemberId ?? null,
-<<<<<<< HEAD
     score: mode.strategy === "points" ? player.score : null,
     isWinner: mode.strategy === "winner" ? Boolean(player.isWinner) : false,
-=======
-    gameNightProfileId: player.gameNightProfileId ?? null,
-    score: mode.strategy === "winner" ? null : player.score,
-    isWinner: mode.strategy === "points" ? false : Boolean(player.isWinner),
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   }));
   if (mode.strategy === "points") {
     const scores = normalized.map((player) => player.score ?? 0);
@@ -548,43 +392,17 @@ router.post("/profile/games", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Add a game, played date, at least two players, and valid results." });
     return;
   }
-<<<<<<< HEAD
   const configured = await gameAndMode(body.data.gameSlug, body.data.modeId);
-=======
-  if (body.data.gameNightId) {
-    const [membership] = await db.select().from(gameNightMembershipsTable).where(and(
-      eq(gameNightMembershipsTable.gameNightId, body.data.gameNightId),
-      eq(gameNightMembershipsTable.userId, userId),
-      eq(gameNightMembershipsTable.status, "active"),
-    ));
-    if (!membership) {
-      res.status(403).json({ error: "Join this Game Night before adding a result to its timeline." });
-      return;
-    }
-  }
-  const configured = await gameAndMode(body.data.gameSlug, body.data.modeId, body.data.gameNightId ?? undefined);
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   if (!configured) {
     res.status(404).json({ error: "Game or scorekeeper mode not found." });
     return;
   }
-<<<<<<< HEAD
-=======
-  if (body.data.gameNightId && !await validateGameNightGame(body.data.gameNightId, configured.game.slug, configured.localGameId)) {
-    res.status(400).json({ error: "The host has not added this game to the Game Night yet." });
-    return;
-  }
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const { game, mode } = configured;
   const proposedPlayers: SessionPlayerScore[] = body.data.players.map((player) => ({
     name: player.name,
     score: player.score,
     isYou: player.isYou,
     familyMemberId: player.familyMemberId,
-<<<<<<< HEAD
-=======
-    gameNightProfileId: player.gameNightProfileId,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     isWinner: player.isWinner,
   }));
   if (!validPlayers(proposedPlayers, { requireYou: false, strategy: mode.strategy, requireResults: true })) {
@@ -593,11 +411,7 @@ router.post("/profile/games", async (req, res): Promise<void> => {
       : "Enter a whole-number score for each of the 2–8 players." });
     return;
   }
-<<<<<<< HEAD
   if (body.data.variation && !game.variations?.includes(body.data.variation)) {
-=======
-  if (!await isAllowedVariation(body.data.gameNightId, game.slug, body.data.variation, game.variations)) {
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     res.status(400).json({ error: "Choose a variation listed for this game." });
     return;
   }
@@ -607,57 +421,21 @@ router.post("/profile/games", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose family profiles that belong to this account." });
     return;
   }
-<<<<<<< HEAD
   const players = proposedPlayers.map((player) => ({
     ...player,
     name: player.familyMemberId ? familyMembers.get(player.familyMemberId)!.name : player.name.trim(),
     familyMemberId: player.familyMemberId ?? null,
-=======
-  const gameNightProfiles = body.data.gameNightId
-    ? await loadGameNightProfiles(body.data.gameNightId, proposedPlayers, false)
-    : new Map<string, typeof gameNightProfilesTable.$inferSelect>();
-  if (!gameNightProfiles || proposedPlayers.some((player) => player.gameNightProfileId && !body.data.gameNightId)) {
-    res.status(400).json({ error: "Choose family profiles that belong to this Game Night." });
-    return;
-  }
-  if (mode.strategy === "first_to") {
-    const target = mode.targetScore ?? 10;
-    const winners = proposedPlayers.filter((player) => player.isWinner);
-    if (winners.length !== 1 || (winners[0]?.score ?? 0) < target) {
-      res.status(400).json({ error: `Mark the single player who first reached ${target} points.` });
-      return;
-    }
-  }
-  const players = proposedPlayers.map((player) => ({
-    ...player,
-    name: player.gameNightProfileId
-      ? gameNightProfiles.get(player.gameNightProfileId)!.name
-      : player.familyMemberId
-        ? familyMembers.get(player.familyMemberId)!.name
-        : player.name.trim(),
-    familyMemberId: player.familyMemberId ?? null,
-    gameNightProfileId: player.gameNightProfileId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   }));
   const results = completedResults(players, mode);
   const playedAt = asDate(body.data.playedAt);
   const [session] = await db.insert(gameSessionsTable).values({
     userId,
     gameSlug: game.slug,
-<<<<<<< HEAD
-=======
-    gameNightId: body.data.gameNightId ?? null,
-    localGameId: configured.localGameId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     gameTitle: game.title,
     scorekeeperModeId: mode.id,
     scorekeeperModeName: mode.name,
     scorekeeperStrategy: mode.strategy,
     scoreDirection: mode.strategy === "points" ? mode.direction ?? "highest" : "highest",
-<<<<<<< HEAD
-=======
-    scorekeeperTarget: mode.strategy === "first_to" ? mode.targetScore ?? 10 : null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     variation: body.data.variation ?? null,
     note: body.data.note?.trim() || null,
     source: "historical",
@@ -844,50 +622,22 @@ router.post("/games/:gameSlug/sessions", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose a scorekeeper mode and add 2–8 players." });
     return;
   }
-<<<<<<< HEAD
   const configured = await gameAndMode(params.data.gameSlug, body.data.modeId);
-=======
-  const [membership] = await db.select().from(gameNightMembershipsTable).where(and(
-    eq(gameNightMembershipsTable.gameNightId, body.data.gameNightId),
-    eq(gameNightMembershipsTable.userId, userId),
-    eq(gameNightMembershipsTable.status, "active"),
-  ));
-  if (!membership) {
-    res.status(403).json({ error: "Join a Game Night before starting a scorekeeper." });
-    return;
-  }
-  const configured = await gameAndMode(params.data.gameSlug, body.data.modeId, body.data.gameNightId);
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   if (!configured) {
     res.status(404).json({ error: "Game not found." });
     return;
   }
-<<<<<<< HEAD
   const { game, mode } = configured;
   const proposedPlayers: SessionPlayerScore[] = body.data.players.map((player) => ({
     ...player,
     score: mode.strategy === "points" ? 0 : null,
-=======
-  if (!await validateGameNightGame(body.data.gameNightId, configured.game.slug, configured.localGameId)) {
-    res.status(403).json({ error: "The host has not added this game to the Game Night yet." });
-    return;
-  }
-  const { game, mode } = configured;
-  const proposedPlayers: SessionPlayerScore[] = body.data.players.map((player) => ({
-    ...player,
-    score: mode.strategy === "winner" ? null : 0,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     isWinner: false,
   }));
   if (!validPlayers(proposedPlayers, { requireYou: true, strategy: mode.strategy, requireResults: false })) {
     res.status(400).json({ error: "Add 2–8 players, including yourself exactly once." });
     return;
   }
-<<<<<<< HEAD
   if (body.data.variation && !game.variations?.includes(body.data.variation)) {
-=======
-  if (!await isAllowedVariation(body.data.gameNightId, game.slug, body.data.variation, game.variations)) {
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     res.status(400).json({ error: "Choose a variation listed for this game." });
     return;
   }
@@ -897,50 +647,20 @@ router.post("/games/:gameSlug/sessions", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose active family profiles that belong to this account, each only once." });
     return;
   }
-<<<<<<< HEAD
   const players = proposedPlayers.map((player) => ({
     ...player,
     name: player.familyMemberId ? familyMembers.get(player.familyMemberId)!.name : player.name.trim(),
     familyMemberId: player.familyMemberId ?? null,
-=======
-  const gameNightProfiles = await loadGameNightProfiles(body.data.gameNightId, proposedPlayers, true);
-  if (!gameNightProfiles) {
-    res.status(400).json({ error: "Choose active family profiles from this Game Night, each only once." });
-    return;
-  }
-  if (proposedPlayers.some((player) => player.familyMemberId && player.gameNightProfileId)) {
-    res.status(400).json({ error: "A player can use one family profile at a time." });
-    return;
-  }
-  const players = proposedPlayers.map((player) => ({
-    ...player,
-    name: player.gameNightProfileId
-      ? gameNightProfiles.get(player.gameNightProfileId)!.name
-      : player.familyMemberId
-        ? familyMembers.get(player.familyMemberId)!.name
-        : player.name.trim(),
-    familyMemberId: player.familyMemberId ?? null,
-    gameNightProfileId: player.gameNightProfileId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     isWinner: false,
   }));
   const [session] = await db.insert(gameSessionsTable).values({
     userId,
     gameSlug: params.data.gameSlug,
-<<<<<<< HEAD
-=======
-    gameNightId: body.data.gameNightId,
-    localGameId: configured.localGameId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     gameTitle: game.title,
     scorekeeperModeId: mode.id,
     scorekeeperModeName: mode.name,
     scorekeeperStrategy: mode.strategy,
     scoreDirection: mode.strategy === "points" ? mode.direction ?? "highest" : "highest",
-<<<<<<< HEAD
-=======
-    scorekeeperTarget: mode.strategy === "first_to" ? mode.targetScore ?? 10 : null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     variation: body.data.variation ?? null,
     note: body.data.note?.trim() || null,
     source: "live",
@@ -987,15 +707,7 @@ router.patch("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.json(FinishGameSessionResponse.parse(await sessionResponse(existing, await gameTitles())));
     return;
   }
-<<<<<<< HEAD
   const strategy = existing.scorekeeperStrategy === "winner" ? "winner" : "points";
-=======
-  const strategy: ScorekeeperMode["strategy"] = existing.scorekeeperStrategy === "winner"
-    ? "winner"
-    : existing.scorekeeperStrategy === "first_to"
-      ? "first_to"
-      : "points";
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   if (!validPlayers(body.data.players, { requireYou: true, strategy, requireResults: true })) {
     res.status(400).json({ error: strategy === "winner"
       ? "Choose at least one winner and include your player exactly once."
@@ -1004,13 +716,7 @@ router.patch("/games/sessions/:sessionId", async (req, res): Promise<void> => {
   }
   if (existing.players.length !== body.data.players.length || body.data.players.some((player, index) => {
     const original = existing.players[index];
-<<<<<<< HEAD
     return !original || player.isYou !== original.isYou || (player.familyMemberId ?? null) !== (original.familyMemberId ?? null);
-=======
-    return !original || player.isYou !== original.isYou
-      || (player.familyMemberId ?? null) !== (original.familyMemberId ?? null)
-      || (player.gameNightProfileId ?? null) !== (original.gameNightProfileId ?? null);
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   })) {
     res.status(400).json({ error: "Player identities cannot be changed after a table starts." });
     return;
@@ -1020,19 +726,7 @@ router.patch("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     name: existing.scorekeeperModeName,
     strategy,
     ...(strategy === "points" ? { direction: existing.scoreDirection === "lowest" ? "lowest" : "highest" } : {}),
-<<<<<<< HEAD
   };
-=======
-    ...(strategy === "first_to" ? { targetScore: existing.scorekeeperTarget ?? 10 } : {}),
-  };
-  if (strategy === "first_to") {
-    const winners = body.data.players.filter((player) => player.isWinner);
-    if (winners.length !== 1 || (winners[0]?.score ?? 0) < (existing.scorekeeperTarget ?? 10)) {
-      res.status(400).json({ error: `Mark the single player who first reached ${existing.scorekeeperTarget ?? 10} points.` });
-      return;
-    }
-  }
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const results = completedResults(body.data.players, mode);
   const [session] = await db.update(gameSessionsTable).set({
     players: results.players,
@@ -1064,32 +758,17 @@ router.put("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Completed game not found." });
     return;
   }
-<<<<<<< HEAD
   const configured = await gameAndMode(body.data.gameSlug, body.data.modeId);
-=======
-  const configured = await gameAndMode(body.data.gameSlug, body.data.modeId, existing.gameNightId ?? undefined);
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   if (!configured) {
     res.status(404).json({ error: "Game or scorekeeper mode not found." });
     return;
   }
-<<<<<<< HEAD
-=======
-  if (existing.gameNightId && !await validateGameNightGame(existing.gameNightId, configured.game.slug, configured.localGameId)) {
-    res.status(400).json({ error: "The host has not added this game to the Game Night yet." });
-    return;
-  }
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const { game, mode } = configured;
   const proposedPlayers: SessionPlayerScore[] = body.data.players.map((player) => ({
     name: player.name,
     score: player.score,
     isYou: player.isYou,
     familyMemberId: player.familyMemberId,
-<<<<<<< HEAD
-=======
-    gameNightProfileId: player.gameNightProfileId,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     isWinner: player.isWinner,
   }));
   if (!validPlayers(proposedPlayers, { requireYou: false, strategy: mode.strategy, requireResults: true })) {
@@ -1098,11 +777,7 @@ router.put("/games/sessions/:sessionId", async (req, res): Promise<void> => {
       : "Enter a whole-number score for each of the 2–8 players." });
     return;
   }
-<<<<<<< HEAD
   if (body.data.variation && !game.variations?.includes(body.data.variation)) {
-=======
-  if (!await isAllowedVariation(existing.gameNightId, game.slug, body.data.variation, game.variations)) {
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     res.status(400).json({ error: "Choose a variation listed for this game." });
     return;
   }
@@ -1111,55 +786,20 @@ router.put("/games/sessions/:sessionId", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Choose family profiles that belong to this account." });
     return;
   }
-<<<<<<< HEAD
   const players = proposedPlayers.map((player) => ({
     ...player,
     name: player.familyMemberId ? familyMembers.get(player.familyMemberId)!.name : player.name.trim(),
     familyMemberId: player.familyMemberId ?? null,
-=======
-  const gameNightProfiles = existing.gameNightId
-    ? await loadGameNightProfiles(existing.gameNightId, proposedPlayers, false)
-    : new Map<string, typeof gameNightProfilesTable.$inferSelect>();
-  if (!gameNightProfiles || proposedPlayers.some((player) => player.gameNightProfileId && !existing.gameNightId)) {
-    res.status(400).json({ error: "Choose family profiles that belong to this Game Night." });
-    return;
-  }
-  if (mode.strategy === "first_to") {
-    const target = mode.targetScore ?? 10;
-    const winners = proposedPlayers.filter((player) => player.isWinner);
-    if (winners.length !== 1 || (winners[0]?.score ?? 0) < target) {
-      res.status(400).json({ error: `Mark the single player who first reached ${target} points.` });
-      return;
-    }
-  }
-  const players = proposedPlayers.map((player) => ({
-    ...player,
-    name: player.gameNightProfileId
-      ? gameNightProfiles.get(player.gameNightProfileId)!.name
-      : player.familyMemberId
-        ? familyMembers.get(player.familyMemberId)!.name
-        : player.name.trim(),
-    familyMemberId: player.familyMemberId ?? null,
-    gameNightProfileId: player.gameNightProfileId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   }));
   const results = completedResults(players, mode);
   const playedAt = asDate(body.data.playedAt);
   const [session] = await db.update(gameSessionsTable).set({
     gameSlug: game.slug,
     gameTitle: game.title,
-<<<<<<< HEAD
-=======
-    localGameId: configured.localGameId ?? null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     scorekeeperModeId: mode.id,
     scorekeeperModeName: mode.name,
     scorekeeperStrategy: mode.strategy,
     scoreDirection: mode.strategy === "points" ? mode.direction ?? "highest" : "highest",
-<<<<<<< HEAD
-=======
-    scorekeeperTarget: mode.strategy === "first_to" ? mode.targetScore ?? 10 : null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     variation: body.data.variation ?? null,
     note: body.data.note?.trim() || null,
     players: results.players,
@@ -1195,87 +835,7 @@ router.delete("/games/sessions/:sessionId", async (req, res): Promise<void> => {
   res.status(204).end();
 });
 
-<<<<<<< HEAD
 router.get("/games/:gameSlug/modes/:modeId/leaderboard", async (req, res): Promise<void> => {
-=======
-async function gameNightLeaderboardEntries(gameSlug: string, mode: ScorekeeperMode, gameNightId?: string) {
-  const conditions = [
-    eq(gameSessionsTable.gameSlug, gameSlug),
-    eq(gameSessionsTable.scorekeeperModeId, mode.id),
-    eq(gameSessionsTable.status, "complete"),
-    ...(gameNightId ? [eq(gameSessionsTable.gameNightId, gameNightId)] : [isNotNull(gameSessionsTable.gameNightId)]),
-  ];
-  const sessions = await db.select().from(gameSessionsTable).where(and(...conditions));
-  const profileIds = [...new Set(sessions.flatMap((session) => session.players
-    .map((player) => player.gameNightProfileId)
-    .filter((id): id is string => Boolean(id))))];
-  const profiles = profileIds.length
-    ? await db.select().from(gameNightProfilesTable).where(inArray(gameNightProfilesTable.id, profileIds))
-    : [];
-  const nightIds = [...new Set(profiles.map((profile) => profile.gameNightId))];
-  const nights = nightIds.length
-    ? await db.select().from(gameNightsTable).where(inArray(gameNightsTable.id, nightIds))
-    : [];
-  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
-  const nightsById = new Map(nights.map((night) => [night.id, night]));
-  const entries = new Map<string, {
-    id: string;
-    username: string;
-    avatarPath: string | null;
-    familyMemberId: null;
-    gameNightProfileId: string;
-    gameNightName: string;
-    score: number | null;
-    gamesPlayed: number;
-    wins: number;
-  }>();
-  for (const session of sessions) {
-    const numericScores = session.players.map((player) => player.score).filter((score): score is number => typeof score === "number");
-    const winningScore = mode.direction === "lowest" ? Math.min(...numericScores) : Math.max(...numericScores);
-    for (const player of session.players) {
-      if (!player.gameNightProfileId) continue;
-      const profile = profilesById.get(player.gameNightProfileId);
-      const night = profile ? nightsById.get(profile.gameNightId) : null;
-      if (!profile || !night) continue;
-      const entry = entries.get(profile.id) ?? {
-        id: `profile:${profile.id}`,
-        username: profile.name,
-        avatarPath: null,
-        familyMemberId: null,
-        gameNightProfileId: profile.id,
-        gameNightName: night.name,
-        score: null,
-        gamesPlayed: 0,
-        wins: 0,
-      };
-      entry.gamesPlayed += 1;
-      const isWinner = typeof player.isWinner === "boolean"
-        ? player.isWinner
-        : mode.strategy === "points" && typeof player.score === "number" && player.score === winningScore;
-      if (isWinner) entry.wins += 1;
-      if (mode.strategy === "points" && typeof player.score === "number") {
-        if (entry.score === null || (mode.direction === "lowest" ? player.score < entry.score : player.score > entry.score)) {
-          entry.score = player.score;
-        }
-      } else if (mode.strategy === "first_to" && typeof player.score === "number") {
-        entry.score = Math.max(entry.score ?? 0, player.score);
-      }
-      entries.set(profile.id, entry);
-    }
-  }
-  return [...entries.values()].sort((a, b) => {
-    if (mode.strategy === "points") {
-      const difference = (a.score ?? 0) - (b.score ?? 0);
-      return (mode.direction === "lowest" ? difference : -difference) || b.wins - a.wins;
-    }
-    return b.wins - a.wins || b.gamesPlayed - a.gamesPlayed;
-  }).slice(0, 20);
-}
-
-router.get("/games/:gameSlug/modes/:modeId/leaderboard", async (req, res): Promise<void> => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const params = GetGameLeaderboardParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid game." });
@@ -1341,11 +901,6 @@ router.get("/games/:gameSlug/modes/:modeId/leaderboard", async (req, res): Promi
         username,
         avatarPath,
         familyMemberId,
-<<<<<<< HEAD
-=======
-      gameNightProfileId: null,
-      gameNightName: null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
         score: null,
         gamesPlayed: 0,
         wins: 0,
@@ -1363,11 +918,7 @@ router.get("/games/:gameSlug/modes/:modeId/leaderboard", async (req, res): Promi
       entries.set(key, entry);
     }
   }
-<<<<<<< HEAD
   const scoreDirection = mode.strategy === "winner" ? null : mode.direction ?? "highest";
-=======
-  const scoreDirection = mode.strategy === "points" ? mode.direction ?? "highest" : null;
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const sortedEntries = [...entries.values()].sort((a, b) => {
     if (mode.strategy === "points") {
       const scoreDifference = (a.score ?? 0) - (b.score ?? 0);
@@ -1380,75 +931,8 @@ router.get("/games/:gameSlug/modes/:modeId/leaderboard", async (req, res): Promi
     modeId: mode.id,
     strategy: mode.strategy,
     scoreDirection,
-<<<<<<< HEAD
-=======
-    scope: "global",
-    gameNightId: null,
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     entries: sortedEntries,
   }));
 });
 
-<<<<<<< HEAD
-=======
-router.get("/games/:gameSlug/modes/:modeId/leaderboard/global", async (req, res): Promise<void> => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
-  const params = GetGlobalGameLeaderboardParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: "Invalid game." });
-    return;
-  }
-  const configured = await gameAndMode(params.data.gameSlug, params.data.modeId);
-  if (!configured) {
-    res.status(404).json({ error: "Game not found." });
-    return;
-  }
-  const { mode } = configured;
-  res.json(GetGlobalGameLeaderboardResponse.parse({
-    gameSlug: params.data.gameSlug,
-    modeId: mode.id,
-    strategy: mode.strategy,
-    scoreDirection: mode.strategy === "points" ? mode.direction ?? "highest" : null,
-    scope: "global",
-    gameNightId: null,
-    entries: await gameNightLeaderboardEntries(params.data.gameSlug, mode),
-  }));
-});
-
-router.get("/games/:gameSlug/modes/:modeId/leaderboard/family/:gameNightId", async (req, res): Promise<void> => {
-  const userId = requireUser(req, res);
-  if (!userId) return;
-  const params = GetFamilyGameLeaderboardParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: "Invalid game or Game Night." });
-    return;
-  }
-  const [membership] = await db.select().from(gameNightMembershipsTable).where(and(
-    eq(gameNightMembershipsTable.gameNightId, params.data.gameNightId),
-    eq(gameNightMembershipsTable.userId, userId),
-    eq(gameNightMembershipsTable.status, "active"),
-  ));
-  if (!membership) {
-    res.status(403).json({ error: "Join this Game Night to view its leaderboard." });
-    return;
-  }
-  const configured = await gameAndMode(params.data.gameSlug, params.data.modeId, params.data.gameNightId);
-  if (!configured) {
-    res.status(404).json({ error: "Game or scorekeeper mode not found." });
-    return;
-  }
-  const { mode } = configured;
-  res.json(GetFamilyGameLeaderboardResponse.parse({
-    gameSlug: params.data.gameSlug,
-    modeId: mode.id,
-    strategy: mode.strategy,
-    scoreDirection: mode.strategy === "points" ? mode.direction ?? "highest" : null,
-    scope: "family",
-    gameNightId: params.data.gameNightId,
-    entries: await gameNightLeaderboardEntries(params.data.gameSlug, mode, params.data.gameNightId),
-  }));
-});
-
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 export default router;

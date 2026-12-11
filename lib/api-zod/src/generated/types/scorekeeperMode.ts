@@ -18,12 +18,4 @@ export interface ScorekeeperMode {
   name: string;
   strategy: ScorekeeperModeStrategy;
   direction?: ScorekeeperModeDirection;
-<<<<<<< HEAD
-=======
-  /**
-     * @minimum 1
-     * @maximum 1000000
-     */
-  targetScore?: number;
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 }

@@ -14,13 +14,6 @@ export interface LeaderboardEntry {
   /** @nullable */
   familyMemberId: string | null;
   /** @nullable */
-<<<<<<< HEAD
-=======
-  gameNightProfileId: string | null;
-  /** @nullable */
-  gameNightName: string | null;
-  /** @nullable */
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   score: number | null;
   gamesPlayed: number;
   wins: number;

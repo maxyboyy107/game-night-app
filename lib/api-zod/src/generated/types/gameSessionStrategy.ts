@@ -12,8 +12,4 @@ export type GameSessionStrategy = typeof GameSessionStrategy[keyof typeof GameSe
 export const GameSessionStrategy = {
   points: 'points',
   winner: 'winner',
-<<<<<<< HEAD
-=======
-  first_to: 'first_to',
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 } as const;

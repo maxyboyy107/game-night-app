@@ -13,11 +13,6 @@ export interface HistoricalGameInput {
   /** @minLength 1 */
   modeId: string;
   /** @nullable */
-<<<<<<< HEAD
-=======
-  gameNightId?: string | null;
-  /** @nullable */
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   variation?: string | null;
   /**
      * @maxLength 1000

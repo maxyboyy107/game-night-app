@@ -1,27 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-<<<<<<< HEAD
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { createHistoricalGame, deleteGameSession, exportProfileBackup, getProfileGames, getProfileGamesQueryKey, restoreProfileBackup, updateGameSession } from '../lib/static-api';
 import { useGameNight } from '../contexts/GameNightContext';
-=======
-import { CalendarDays, Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
-import { createHistoricalGame, deleteGameSession, exportProfileBackup, getProfileGames, restoreProfileBackup, updateGameSession } from '@workspace/api-client-react';
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 import type { FamilyMember, GameSession, ProfileBackup, SessionPlayer } from '@workspace/api-client-react';
 import type { Game } from '../data/games';
 
 type DraftPlayer = { name: string; score: string; isYou: boolean; familyMemberId: string | null; isWinner: boolean };
 type Draft = { id?: string; gameSlug: string; modeId: string; playedAt: string; variation: string; note: string; players: DraftPlayer[] };
-<<<<<<< HEAD
 type ScorekeeperMode = NonNullable<Game['scorekeeperModes']>[number];
 const describeScorekeeperMode = (mode: ScorekeeperMode) => mode.strategy === 'winner'
   ? 'winner only'
   : mode.targetScore
     ? `first to ${mode.targetScore}`
     : `${mode.direction === 'lowest' ? 'lowest' : 'highest'} points win`;
-=======
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
 const localDate = (value?: string) => {
   const date = value ? new Date(value) : new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -35,11 +27,8 @@ function downloadJson(filename: string, data: unknown) {
 }
 
 export function SessionHistory({ games, familyMembers, onChanged }: { games: Game[]; familyMembers: FamilyMember[]; onChanged: () => Promise<void> }) {
-<<<<<<< HEAD
   const gameNight = useGameNight();
   const queryClient = useQueryClient();
-=======
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const [sessions, setSessions] = useState<GameSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -51,7 +40,6 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupError, setBackupError] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
-<<<<<<< HEAD
   const activeFamily = gameNight.currentNightId
     ? gameNight.familyProfiles.filter((member) => member.isActive).map((member) => ({ ...member, createdAt: member.createdAt }))
     : familyMembers.filter((member) => member.isActive);
@@ -70,10 +58,6 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
             : catalogGame.variations,
       }
     : undefined;
-=======
-  const activeFamily = familyMembers.filter((member) => member.isActive);
-  const selectedGame = games.find((game) => game.slug === draft.gameSlug);
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   const modes = selectedGame?.scorekeeperModes?.length ? selectedGame.scorekeeperModes : [{ id: 'points', name: 'Points game', strategy: 'points' as const, direction: 'highest' as const }, { id: 'winner', name: 'Who won?', strategy: 'winner' as const }];
   const selectedMode = modes.find((mode) => mode.id === draft.modeId) || modes[0];
   const refresh = async () => {
@@ -81,10 +65,7 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
     try {
       const result = await getProfileGames();
       setSessions(result.games);
-<<<<<<< HEAD
       await queryClient.invalidateQueries({ queryKey: getProfileGamesQueryKey() });
-=======
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     } catch { setLoadError('Game history could not be loaded.'); }
     finally { setLoading(false); }
   };
@@ -114,11 +95,8 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
     if (draft.players.filter((player) => player.isYou).length > 1) { setError('Only one player can be marked as you.'); return; }
     const scoreValues = draft.players.map((player) => Number(player.score || 0));
     if (selectedMode.strategy === 'points' && scoreValues.some((score) => !Number.isSafeInteger(score))) { setError('Scores must be whole numbers.'); return; }
-<<<<<<< HEAD
     const targetScore = selectedMode.targetScore;
     if (typeof targetScore === 'number' && !scoreValues.some((score) => score >= targetScore)) { setError(`At least one player must reach ${targetScore} points.`); return; }
-=======
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     const winningScore = selectedMode.strategy === 'points'
       ? selectedMode.direction === 'lowest' ? Math.min(...scoreValues) : Math.max(...scoreValues)
       : null;
@@ -127,7 +105,6 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
       score: selectedMode.strategy === 'winner' ? null : Number(player.score || 0),
       isYou: player.isYou,
       familyMemberId: player.familyMemberId,
-<<<<<<< HEAD
       isWinner: selectedMode.strategy === 'winner' ? player.isWinner : selectedMode.targetScore ? Number(player.score || 0) >= selectedMode.targetScore : Number(player.score || 0) === winningScore,
     }));
     setBusy(true); setError(''); setNotice('');
@@ -166,16 +143,6 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
         }
       }
       setDialog(false); setNotice(gameNightSyncFailed ? 'Past game saved to your profile, but it could not sync to the Game Night timeline.' : draft.id ? 'History entry updated.' : 'Past game added to your history.');
-=======
-      isWinner: selectedMode.strategy === 'winner' ? player.isWinner : Number(player.score || 0) === winningScore,
-    }));
-    setBusy(true); setError(''); setNotice('');
-    const payload = { gameSlug: draft.gameSlug, modeId: draft.modeId, playedAt: new Date(`${draft.playedAt}T12:00:00`).toISOString(), players, variation: draft.variation || null, note: draft.note.trim() || null };
-    try {
-      if (draft.id) await updateGameSession(draft.id, payload);
-      else await createHistoricalGame(payload);
-      setDialog(false); setNotice(draft.id ? 'History entry updated.' : 'Past game added to your history.');
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
       await refresh();
       await onChanged();
     } catch { setError('This history entry could not be saved. Check the details and try again.'); }
@@ -189,11 +156,7 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
   };
   const exportBackup = async () => {
     setBackupBusy(true); setBackupError('');
-<<<<<<< HEAD
     try { const backup = await exportProfileBackup(); downloadJson('game-night-profile-backup.json', backup); setNotice('Profile backup downloaded.'); }
-=======
-    try { const backup = await exportProfileBackup(); downloadJson('games-io-profile-backup.json', backup); setNotice('Profile backup downloaded.'); }
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     catch { setBackupError('Profile backup could not be exported.'); }
     finally { setBackupBusy(false); }
   };
@@ -206,14 +169,9 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
       if (!window.confirm('Restore this backup to the signed-in account? It replaces this account’s profile data and history.')) return;
       await restoreProfileBackup(backup);
       setNotice('Profile backup restored.'); await refresh();
-<<<<<<< HEAD
       await queryClient.invalidateQueries();
       await onChanged();
     } catch { setBackupError('This backup could not be restored. Confirm it is a valid game night :D profile backup for this account.'); }
-=======
-      await onChanged();
-    } catch { setBackupError('This backup could not be restored. Confirm it is a valid games.io profile backup for this account.'); }
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
     finally { setBackupBusy(false); if (importRef.current) importRef.current.value = ''; }
   };
   const dateText = (value: string) => new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -236,11 +194,7 @@ export function SessionHistory({ games, familyMembers, onChanged }: { games: Gam
       <div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#e9a4cc]">Family archive</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.05em]">{draft.id ? 'Edit a table' : 'Add a past table'}</h3></div><button onClick={() => setDialog(false)} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/5" aria-label="Close editor"><X size={17} /></button></div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#898997]">Game<select value={draft.gameSlug} onChange={(event) => { const game = games.find((entry) => entry.slug === event.target.value); setDraft((current) => ({ ...current, gameSlug: event.target.value, modeId: game?.scorekeeperModes?.[0]?.id || 'points', variation: '' })); }} className="admin-input mt-2 w-full" data-testid="select-history-game">{games.map((game) => <option key={game.slug} value={game.slug}>{game.title}</option>)}</select></label>
         <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#898997]">Played on<input type="date" value={draft.playedAt} onChange={(event) => setDraft((current) => ({ ...current, playedAt: event.target.value }))} className="admin-input mt-2 w-full" data-testid="input-history-date" /></label>
-<<<<<<< HEAD
         <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#898997]">Scorekeeper mode<select value={draft.modeId || modes[0]?.id} onChange={(event) => setDraft((current) => ({ ...current, modeId: event.target.value, players: current.players.map((player) => ({ ...player, isWinner: false })) }))} className="admin-input mt-2 w-full" data-testid="select-history-mode">{modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name} · {describeScorekeeperMode(mode)}</option>)}</select></label>
-=======
-        <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#898997]">Scorekeeper mode<select value={draft.modeId || modes[0]?.id} onChange={(event) => setDraft((current) => ({ ...current, modeId: event.target.value, players: current.players.map((player) => ({ ...player, isWinner: false })) }))} className="admin-input mt-2 w-full" data-testid="select-history-mode">{modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name} · {mode.strategy === 'winner' ? 'winner only' : `${mode.direction === 'lowest' ? 'lowest' : 'highest'} points win`}</option>)}</select></label>
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
         {selectedGame?.variations?.length ? <label className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#898997]">Variation<select value={draft.variation} onChange={(event) => setDraft((current) => ({ ...current, variation: event.target.value }))} className="admin-input mt-2 w-full" data-testid="select-history-variation"><option value="">Standard rules</option>{selectedGame.variations.map((variation) => <option key={variation} value={variation}>{variation}</option>)}</select></label> : null}</div>
       <div className="mt-5 flex items-center justify-between"><div><p className="text-sm font-semibold">Players at the table</p><p className="mt-1 text-xs text-[#898997]">{selectedMode?.strategy === 'winner' ? 'Mark the player who won.' : `Record the ${selectedMode?.direction === 'lowest' ? 'lowest' : 'highest'} score.`}</p></div><button type="button" disabled={draft.players.length >= 8} onClick={() => setDraft((current) => ({ ...current, players: [...current.players, { name: '', score: '0', isYou: false, familyMemberId: null, isWinner: false }] }))} className="flex items-center gap-1 text-xs font-semibold text-[#42d1b1] disabled:opacity-40" data-testid="button-add-history-player"><Plus size={14} /> Add player</button></div>
       <div className="mt-3 space-y-2">{draft.players.map((player, index) => <div key={index} className="grid gap-2 rounded-xl border border-white/[0.08] bg-[#12131a] p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-center" data-testid={`row-history-player-${index}`}><div><label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.1em] text-[#777984]">Player name</label><input value={player.name} onChange={(event) => setPlayer(index, { name: event.target.value, familyMemberId: null })} maxLength={32} list={`family-members-${index}`} className="admin-input w-full" aria-label={`History player ${index + 1} name`} data-testid={`input-history-player-${index}`} /><datalist id={`family-members-${index}`}>{activeFamily.map((member) => <option key={member.id} value={member.name} />)}</datalist></div><div><label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.1em] text-[#777984]">Profile / result</label><div className="flex gap-2"><select value={player.familyMemberId ? `family:${player.familyMemberId}` : player.isYou ? 'you' : 'guest'} onChange={(event) => { const value = event.target.value; const family = activeFamily.find((member) => member.id === value.slice(7)); setPlayer(index, value === 'you' ? { isYou: true, familyMemberId: null } : family ? { name: family.name, isYou: false, familyMemberId: family.id } : { isYou: false, familyMemberId: null }); }} className="admin-input min-w-0 flex-1" aria-label={`History player ${index + 1} profile`} data-testid={`select-history-player-type-${index}`}><option value="guest">Guest</option><option value="you">You</option>{activeFamily.map((member) => <option key={member.id} value={`family:${member.id}`}>{member.name} · family</option>)}</select>{selectedMode?.strategy === 'winner' ? <button type="button" onClick={() => setDraft((current) => ({ ...current, players: current.players.map((entry, i) => ({ ...entry, isWinner: i === index })) }))} className={`rounded-lg px-3 text-xs font-bold ${player.isWinner ? 'bg-[#f9be4b] text-[#171821]' : 'border border-white/10 text-[#898997]'}`} data-testid={`button-history-winner-${index}`}>{player.isWinner ? 'Winner' : 'Mark win'}</button> : <input type="number" step="1" value={player.score} onChange={(event) => setPlayer(index, { score: event.target.value })} className="admin-input w-24 text-center font-mono" aria-label={`Score for ${player.name || `player ${index + 1}`}`} data-testid={`input-history-score-${index}`} />}</div></div><button type="button" disabled={draft.players.length <= 2} onClick={() => setDraft((current) => ({ ...current, players: current.players.filter((_, i) => i !== index) }))} className="justify-self-end rounded-lg p-2 text-[#777984] hover:text-[#ff9b90] disabled:opacity-30" aria-label={`Remove player ${index + 1}`}><Trash2 size={14} /></button></div>)}</div>

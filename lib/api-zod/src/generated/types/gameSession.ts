@@ -31,15 +31,6 @@ export interface GameSession {
   /** @nullable */
   scoreDirection: GameSessionScoreDirection;
   /** @nullable */
-<<<<<<< HEAD
-=======
-  scorekeeperTarget?: number | null;
-  /** @nullable */
-  gameNightId?: string | null;
-  /** @nullable */
-  localGameId?: string | null;
-  /** @nullable */
->>>>>>> a665515c5bf8e581e4c8c9ec5c4933af6cc5be33
   variation: string | null;
   /** @nullable */
   note: string | null;
