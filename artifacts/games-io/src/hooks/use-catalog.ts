@@ -109,6 +109,31 @@ export function useCatalog() {
       return { ...current, categories, primaryCategories: input.primary || !input.parentSlug ? [...current.primaryCategories, slug] : current.primaryCategories };
     });
   }, [update]);
+  const updateCategory = useCallback((slug: string, patch: Partial<GameCategory> & { parentSlug?: string | null }) => {
+    update((current) => {
+      const existing = current.categories[slug];
+      if (!existing) return current;
+      const { parentSlug, ...categoryPatch } = patch;
+      const categories = { ...current.categories, [slug]: { ...existing, ...categoryPatch } };
+      const parentChanged = Object.prototype.hasOwnProperty.call(patch, 'parentSlug');
+      if (parentChanged) {
+        for (const [categorySlug, category] of Object.entries(categories)) {
+          if (categorySlug === slug || !category.children?.includes(slug)) continue;
+          categories[categorySlug] = { ...category, children: category.children.filter((child) => child !== slug) };
+        }
+        if (parentSlug && categories[parentSlug]) {
+          const parent = categories[parentSlug];
+          categories[parentSlug] = { ...parent, children: Array.from(new Set([...(parent.children || []), slug])) };
+        }
+      }
+      const primaryCategories = parentChanged
+        ? parentSlug
+          ? current.primaryCategories.filter((item) => item !== slug)
+          : Array.from(new Set([...current.primaryCategories, slug]))
+        : current.primaryCategories;
+      return { ...current, categories, primaryCategories };
+    });
+  }, [update]);
   const removeCategory = useCallback((slug: string) => {
     update((current) => {
       if (!current.categories[slug]) return current;
@@ -135,5 +160,5 @@ export function useCatalog() {
     void loadCatalog();
   }, [loadCatalog]);
 
-  return { catalog, loadState, retryLoad: loadCatalog, saveState, retrySave, addCategory, removeCategory, addGame, updateGame, removeGame, addInventoryItem, removeInventoryItem, resetCatalog };
+  return { catalog, loadState, retryLoad: loadCatalog, saveState, retrySave, addCategory, updateCategory, removeCategory, addGame, updateGame, removeGame, addInventoryItem, removeInventoryItem, resetCatalog };
 }

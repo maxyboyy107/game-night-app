@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp, Clock3, Copy, Filter, 
 import { Link, Router as WouterRouter, Route, Switch, useLocation } from 'wouter';
 import { ClerkAuthBridge, LocalAuthProvider, SupabaseAuthProvider, useAppAuth } from './contexts/AppAuthContext';
 import { GameNightProvider, useGameNight } from './contexts/GameNightContext';
-import { AdminPanel } from './components/AdminPanel';
+import { WikiAdminPanel } from './components/WikiAdminPanel';
 import { GameNightsPage } from './components/GameNightsPage';
 import { GameNightLeaderboard } from './components/GameNightLeaderboard';
 import { InventoryBank } from './components/InventoryBank';
@@ -20,6 +20,7 @@ import { useCatalog } from './hooks/use-catalog';
 import type { Game, GameCategory } from './data/games';
 import { isSupabaseConfigured } from './lib/supabase';
 import { getGameArticleMarkdown, isFullWikiArticle } from './lib/article-content';
+import { variationSlug } from './data/catalog';
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
   ? publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
@@ -93,7 +94,7 @@ function AuthControls({ adminUnlocked }: { adminUnlocked: boolean }) {
 }
 
 function Shell({ children, onHome, adminUnlocked }: { children: ReactNode; onHome: () => void; adminUnlocked: boolean }) {
-  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="hidden rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b] sm:inline" data-testid="link-global-games">All games</Link><Link href="/game-nights" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-nights">Game Nights</Link></nav><AuthControls adminUnlocked={adminUnlocked} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.1.4</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
+  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="hidden rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b] sm:inline" data-testid="link-global-games">All games</Link><Link href="/game-nights" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-nights">Game Nights</Link></nav><AuthControls adminUnlocked={adminUnlocked} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.2</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
 }
 
 function SearchBox({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {
@@ -108,6 +109,25 @@ function GameCard({ game, onOpen, index = 0, favorited = false, signedIn = false
   return <article className={`stagger-in stagger-${Math.min(index + 1, 5)} card-lift group flex min-h-[168px] flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#171821]/80 p-5`} data-testid={`card-game-${game.slug}`}><div className="flex items-start justify-between gap-3"><button onClick={() => onOpen(game.slug)} aria-label={`Open ${game.title} guide`} className="text-left"><CategoryMark color={game.accent} icon={game.icon} /></button><div className="flex items-center gap-2"><FavoriteButton slug={game.slug} favorited={favorited} signedIn={signedIn} onToggle={onFavorite || (() => undefined)} /><button onClick={() => onOpen(game.slug)} aria-label={`Open ${game.title}`} className="text-[#666875] transition-all group-hover:translate-x-1 group-hover:text-[#f9be4b]" data-testid={`button-open-game-${game.slug}`}><ArrowRight size={18} /></button></div></div><button onClick={() => onOpen(game.slug)} className="mt-4 text-left"><p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: game.accent }}>{game.eyebrow}</p><h3 className="text-xl font-semibold tracking-[-0.04em] text-[#f7f0e4]">{game.title}</h3><p className="mt-1 line-clamp-1 text-sm text-[#898997]">{game.description}</p></button></article>;
 }
 
+function VariationSquares({ game }: { game: Game }) {
+  const variations = game.variations || [];
+  if (!variations.length) return null;
+  return <section className="mt-9" data-testid={`section-variations-${game.slug}`}>
+    <div className="mb-3 flex items-center gap-3">
+      <span className="h-px flex-1 bg-white/[0.1]" />
+      <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#777984]">Variation articles</p>
+      <span className="h-px flex-1 bg-white/[0.1]" />
+    </div>
+    <div className="relative flex flex-wrap justify-center gap-3 pt-3">
+      <span className="absolute left-1/2 top-0 h-3 w-px -translate-x-1/2 bg-white/15" />
+      {variations.map((variation) => {
+        const slug = variationSlug(variation);
+        return <Link key={slug} href={`/game/${game.slug}/variation/${slug}`} className="grid min-h-20 min-w-28 place-items-center rounded-xl border border-[#42d1b1]/25 bg-[#12201e]/55 px-4 py-3 text-center text-sm font-semibold text-[#b7eadf] transition hover:-translate-y-0.5 hover:border-[#42d1b1]/60 hover:bg-[#42d1b1]/10" data-testid={`link-variation-${game.slug}-${slug}`}>{variation}</Link>;
+      })}
+    </div>
+  </section>;
+}
+
 function CategoryCard({ slug, category, count, index, onOpen }: { slug: string; category?: GameCategory; count: number; index: number; onOpen: (slug: string) => void }) {
   if (!category) return null;
   return <button onClick={() => onOpen(slug)} className={`stagger-in stagger-${Math.min(index + 1, 5)} card-lift group relative min-h-[164px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#171821]/80 p-5 text-left`} data-testid={`card-category-${slug}`}><div className="absolute -right-7 -top-7 h-28 w-28 rounded-full opacity-10 blur-[1px]" style={{ backgroundColor: category.color }} /><div className="relative flex h-full flex-col justify-between"><div className="flex items-start justify-between"><CategoryMark color={category.color} icon={String(index + 1).padStart(2, '0')} /><ArrowRight size={18} className="text-[#666875] transition-transform group-hover:translate-x-1" /></div><div><h3 className="mt-4 text-xl font-semibold tracking-[-0.04em]">{category.name}</h3><div className="mt-1 flex items-center gap-2 text-sm text-[#898997]"><span>{category.description}</span><span className="h-1 w-1 rounded-full bg-[#666875]" /><span>{count} {count === 1 ? 'guide' : 'guides'}</span></div></div></div></button>;
@@ -116,7 +136,18 @@ function CategoryCard({ slug, category, count, index, onOpen }: { slug: string; 
 function searchCatalog(query: string, games: Game[], categories: Record<string, GameCategory>) {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return games;
-  return games.filter((game) => [game.title, game.eyebrow, game.description, ...game.alternateNames, ...game.categorySlugs.map((slug) => categories[slug]?.name || '')].some((value) => value.toLowerCase().includes(normalized)));
+  const matches = (values: Array<string | undefined>) => values.some((value) => value?.toLowerCase().includes(normalized));
+  const gameResults = games.filter((game) => matches([game.title, game.eyebrow, game.description, ...game.alternateNames, ...game.categorySlugs.map((slug) => categories[slug]?.name || '')]));
+  const variationResults = games.flatMap((game) => (game.variations || [])
+    .filter((variation) => matches([variation, game.title, game.variationArticles?.[variationSlug(variation)]]))
+    .map((variation) => ({
+      ...game,
+      slug: `variation:${game.slug}:${variationSlug(variation)}`,
+      title: variation,
+      eyebrow: `Variation article · ${game.title}`,
+      description: `Rules variation for ${game.title}.`,
+    })));
+  return [...gameResults, ...variationResults];
 }
 
 function Home({ catalog, onCategory, onGame, favorites, signedIn, onFavorite }: { catalog: ReturnType<typeof useCatalog>['catalog']; onCategory: (slug: string) => void; onGame: (slug: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void }) {
@@ -191,7 +222,19 @@ function LegacyGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRe
 }
 
 function GameView(props: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string }) {
-  return isFullWikiArticle(props.game) ? <WikiGameView {...props} /> : <LegacyGameView {...props} />;
+  return <>{isFullWikiArticle(props.game) ? <WikiGameView {...props} /> : <LegacyGameView {...props} />}<VariationSquares game={props.game} /></>;
+}
+
+function VariationArticleView({ game, variation, markdown, onBack }: { game: Game; variation: string; markdown: string; onBack: () => void }) {
+  return <section className="page-enter mx-auto min-h-[65vh] max-w-[980px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-variation-${game.slug}-${variationSlug(variation)}`}>
+    <button type="button" onClick={onBack} className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-variation-back"><ArrowLeft size={16} /> {game.title}</button>
+    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Variation article · {game.title}</p>
+    <h1 className="mt-3 text-5xl font-semibold tracking-[-0.08em]">{variation}</h1>
+    <p className="mt-4 max-w-2xl text-sm leading-6 text-[#a2a2ae]">A variation on <Link href={`/game/${game.slug}`} className="text-[#f9be4b] underline underline-offset-2">{game.title}</Link>. Use this alongside the parent guide.</p>
+    <div className="mt-9 rounded-2xl border border-white/[0.08] bg-[#171821]/70 p-6 sm:p-8">
+      {markdown.trim() ? <ArticleMarkdown markdown={markdown} compact /> : <div className="rounded-xl border border-dashed border-white/10 p-6 text-sm text-[#898997]">No additional rules have been written for this variation yet. See the parent guide for the base rules.</div>}
+    </div>
+  </section>;
 }
 
 function WikiGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRemoveInventory, favorites, signedIn, onFavorite, username }: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string }) {
@@ -264,7 +307,7 @@ function AppContent() {
   const [location, setLocation] = useLocation();
   const { user } = useAppAuth();
   const gameNight = useGameNight();
-  const { catalog, loadState: catalogLoadState, retryLoad: retryCatalogLoad, saveState: catalogSaveState, retrySave: retryCatalogSave, addCategory, removeCategory, addGame, updateGame, removeGame, addInventoryItem, removeInventoryItem, resetCatalog } = useCatalog();
+  const { catalog, loadState: catalogLoadState, retryLoad: retryCatalogLoad, saveState: catalogSaveState, retrySave: retryCatalogSave, addCategory, updateCategory, removeCategory, addGame, updateGame, removeGame, addInventoryItem, removeInventoryItem, resetCatalog } = useCatalog();
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [profileUsername, setProfileUsername] = useState('');
@@ -313,17 +356,32 @@ function AppContent() {
   const segments = path.split('/');
   const goHome = () => setLocation('/');
   const goCategory = (categorySlug: string) => setLocation(`/category/${categorySlug}`);
-  const goGame = (gameSlug: string) => setLocation(`/game/${gameSlug}`);
+  const goGame = (gameSlug: string) => {
+    if (gameSlug.startsWith('variation:')) {
+      const [, parentSlug, childSlug] = gameSlug.split(':');
+      setLocation(`/game/${parentSlug}/variation/${childSlug}`);
+      return;
+    }
+    setLocation(`/game/${gameSlug}`);
+  };
   const isAdminRoute = path === '/admin';
-  const adminPanel = user && catalogLoadState === 'loaded' && <AdminPanel categories={catalog.categories} primaryCategories={catalog.primaryCategories} games={catalog.games} inventory={catalog.inventory} catalogSaveState={catalogSaveState} catalogSyncConfigured={isSupabaseConfigured} onRetryCatalogSave={retryCatalogSave} unlocked={adminUnlocked} onUnlock={unlockAdmin} onClose={goHome} onAddCategory={addCategory} onRemoveCategory={removeCategory} onAddGame={addGame} onUpdateGame={updateGame} onRemoveGame={removeGame} onAddInventory={addInventoryItem} onUploadImage={uploadInventoryImage} onRemoveInventory={removeInventoryItem} onReset={resetCatalog} />;
+  const adminPanel = user && catalogLoadState === 'loaded' && <WikiAdminPanel categories={catalog.categories} primaryCategories={catalog.primaryCategories} games={catalog.games} inventory={catalog.inventory} catalogSaveState={catalogSaveState} catalogSyncConfigured={isSupabaseConfigured} onRetryCatalogSave={retryCatalogSave} unlocked={adminUnlocked} onUnlock={unlockAdmin} onClose={goHome} onAddCategory={addCategory} onUpdateCategory={updateCategory} onRemoveCategory={removeCategory} onAddGame={addGame} onUpdateGame={updateGame} onRemoveGame={removeGame} onAddInventory={addInventoryItem} onUploadImage={uploadInventoryImage} onRemoveInventory={removeInventoryItem} onReset={resetCatalog} />;
   const game = segment === 'game' && slug
     ? catalog.games.find((item) => item.slug === slug) || gameNight.localGames.find((item) => item.game.slug === slug)?.game
+    : undefined;
+  const variationSlugFromPath = segment === 'game' && segments[3] === 'variation' ? segments[4] : undefined;
+  const variationLabel = variationSlugFromPath && game
+    ? (game.variations || []).find((variation) => variationSlug(variation) === variationSlugFromPath)
     : undefined;
   const playSessionId = segment === 'game' && segments[3] === 'play' ? segments[4] : undefined;
   const content = isAdminRoute
     ? user ? adminPanel : <AdminSignedOut onHome={goHome} />
     : playSessionId && slug
     ? <GamePlayPage slug={slug} sessionId={playSessionId} signedIn={Boolean(user)} />
+    : variationSlugFromPath && game
+      ? variationLabel
+        ? <VariationArticleView game={game} variation={variationLabel} markdown={game.variationArticles?.[variationSlugFromPath] || ''} onBack={() => setLocation(`/game/${game.slug}`)} />
+        : <NotFound onHome={goHome} />
     : path === '/game-nights'
       ? <GameNightsPage catalog={catalog} />
     : path === '/profile'

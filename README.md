@@ -1,4 +1,4 @@
-# game night :D v2.1.4
+# game night :D v2.2
 
 The frontend lives in `artifacts/games-io` and runs as a static single-page app. It has no runtime Express or `/api` dependency. The catalog loads immediately from browser storage or built-in seed data, then syncs with Supabase when configured.
 
