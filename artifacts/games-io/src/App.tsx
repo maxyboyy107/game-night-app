@@ -94,7 +94,7 @@ function AuthControls({ adminUnlocked }: { adminUnlocked: boolean }) {
 }
 
 function Shell({ children, onHome, adminUnlocked }: { children: ReactNode; onHome: () => void; adminUnlocked: boolean }) {
-  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="hidden rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b] sm:inline" data-testid="link-global-games">All games</Link><Link href="/game-nights" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-nights">Game Nights</Link></nav><AuthControls adminUnlocked={adminUnlocked} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.2</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
+  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="hidden rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b] sm:inline" data-testid="link-global-games">All games</Link><Link href="/game-nights" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-nights">Game Nights</Link></nav><AuthControls adminUnlocked={adminUnlocked} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.2.2</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
 }
 
 function SearchBox({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {
@@ -107,6 +107,22 @@ function CategoryMark({ color, icon }: { color: string; icon: string }) {
 
 function GameCard({ game, onOpen, index = 0, favorited = false, signedIn = false, onFavorite }: { game: Game; onOpen: (slug: string) => void; index?: number; favorited?: boolean; signedIn?: boolean; onFavorite?: (slug: string, value: boolean) => void }) {
   return <article className={`stagger-in stagger-${Math.min(index + 1, 5)} card-lift group flex min-h-[168px] flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#171821]/80 p-5`} data-testid={`card-game-${game.slug}`}><div className="flex items-start justify-between gap-3"><button onClick={() => onOpen(game.slug)} aria-label={`Open ${game.title} guide`} className="text-left"><CategoryMark color={game.accent} icon={game.icon} /></button><div className="flex items-center gap-2"><FavoriteButton slug={game.slug} favorited={favorited} signedIn={signedIn} onToggle={onFavorite || (() => undefined)} /><button onClick={() => onOpen(game.slug)} aria-label={`Open ${game.title}`} className="text-[#666875] transition-all group-hover:translate-x-1 group-hover:text-[#f9be4b]" data-testid={`button-open-game-${game.slug}`}><ArrowRight size={18} /></button></div></div><button onClick={() => onOpen(game.slug)} className="mt-4 text-left"><p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: game.accent }}>{game.eyebrow}</p><h3 className="text-xl font-semibold tracking-[-0.04em] text-[#f7f0e4]">{game.title}</h3><p className="mt-1 line-clamp-1 text-sm text-[#898997]">{game.description}</p></button></article>;
+}
+
+function GuideListItem({ game, onOpen, favorited, signedIn, onFavorite }: { game: Game; onOpen: (slug: string) => void; favorited: boolean; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void }) {
+  return <article className="flex min-w-0 items-start gap-3 rounded-xl border border-white/[0.09] bg-[#171821]/75 p-3 transition-colors hover:border-white/[0.16]" data-testid={`card-guide-row-${game.slug}`}>
+    <button type="button" onClick={() => onOpen(game.slug)} className="min-w-0 flex-1 text-left" aria-label={`Open ${game.title} guide`}>
+      <h3 className="truncate text-sm font-semibold text-[#f7f0e4]">{game.title}</h3>
+      <p className="mt-1 truncate text-xs text-[#898997]">{game.description}</p>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#a2a2ae]">
+        <span>Players: {game.players || '—'}</span>
+        <span>Play: {game.duration || '—'}</span>
+        <span>Setup: {game.setup || '—'}</span>
+        <span>Age: {game.age || '—'}</span>
+      </div>
+    </button>
+    <FavoriteButton slug={game.slug} favorited={favorited} signedIn={signedIn} onToggle={onFavorite} />
+  </article>;
 }
 
 function VariationSquares({ game }: { game: Game }) {
@@ -131,6 +147,37 @@ function VariationSquares({ game }: { game: Game }) {
 function CategoryCard({ slug, category, count, index, onOpen }: { slug: string; category?: GameCategory; count: number; index: number; onOpen: (slug: string) => void }) {
   if (!category) return null;
   return <button onClick={() => onOpen(slug)} className={`stagger-in stagger-${Math.min(index + 1, 5)} card-lift group relative min-h-[164px] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#171821]/80 p-5 text-left`} data-testid={`card-category-${slug}`}><div className="absolute -right-7 -top-7 h-28 w-28 rounded-full opacity-10 blur-[1px]" style={{ backgroundColor: category.color }} /><div className="relative flex h-full flex-col justify-between"><div className="flex items-start justify-between"><CategoryMark color={category.color} icon={String(index + 1).padStart(2, '0')} /><ArrowRight size={18} className="text-[#666875] transition-transform group-hover:translate-x-1" /></div><div><h3 className="mt-4 text-xl font-semibold tracking-[-0.04em]">{category.name}</h3><div className="mt-1 flex items-center gap-2 text-sm text-[#898997]"><span>{category.description}</span><span className="h-1 w-1 rounded-full bg-[#666875]" /><span>{count} {count === 1 ? 'guide' : 'guides'}</span></div></div></div></button>;
+}
+
+function getCategoryTreeSlugs(slug: string, categories: Record<string, GameCategory>) {
+  const found = new Set<string>();
+  const pending = [slug];
+  while (pending.length) {
+    const currentSlug = pending.pop();
+    if (!currentSlug || found.has(currentSlug) || !categories[currentSlug]) continue;
+    found.add(currentSlug);
+    pending.push(...(categories[currentSlug].children || []));
+  }
+  return found;
+}
+
+function getGamesInCategory(catalog: ReturnType<typeof useCatalog>['catalog'], slug: string) {
+  const categorySlugs = getCategoryTreeSlugs(slug, catalog.categories);
+  return catalog.games.filter((game) => game.categorySlugs.some((categorySlug) => categorySlugs.has(categorySlug)));
+}
+
+function getCategoryPath(slug: string, categories: Record<string, GameCategory>) {
+  const path: GameCategory[] = [];
+  const visited = new Set<string>();
+  let currentSlug = slug;
+  while (currentSlug && !visited.has(currentSlug)) {
+    const category = categories[currentSlug];
+    if (!category) break;
+    visited.add(currentSlug);
+    path.unshift(category);
+    currentSlug = Object.values(categories).find((item) => item.children?.includes(currentSlug))?.slug || '';
+  }
+  return path;
 }
 
 function searchCatalog(query: string, games: Game[], categories: Record<string, GameCategory>) {
@@ -179,7 +226,7 @@ function Home({ catalog, onCategory, onGame, favorites, signedIn, onFavorite }: 
     </div>
     {!searching && <>
       <div className="stagger-in stagger-4 my-16 flex items-center gap-4"><span className="h-px flex-1 bg-white/[0.09]" /><span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#666875]">Explore by mood</span><span className="h-px flex-1 bg-white/[0.09]" /></div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{catalog.primaryCategories.map((slug, index) => <CategoryCard key={slug} slug={slug} category={catalog.categories[slug]} count={catalog.games.filter((game) => game.categorySlugs.includes(slug)).length} index={index} onOpen={onCategory} />)}</div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{catalog.primaryCategories.map((slug, index) => <CategoryCard key={slug} slug={slug} category={catalog.categories[slug]} count={getGamesInCategory(catalog, slug).length} index={index} onOpen={onCategory} />)}</div>
       <div className="mt-16 grid gap-3 lg:grid-cols-[1.2fr_.8fr]">
         <button onClick={() => onGame('flip-7')} className="stagger-in stagger-4 group relative min-h-[230px] overflow-hidden rounded-2xl border border-[#f9be4b]/20 bg-[#302718] p-7 text-left" data-testid="button-featured-flip-7"><div className="absolute -right-12 -top-16 h-64 w-64 rounded-full border-[28px] border-[#f9be4b]/10 transition-transform duration-500 group-hover:scale-110" /><div className="relative flex h-full flex-col justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f9be4b]">Tonight's quick pick</p><h2 className="mt-3 max-w-[380px] text-4xl font-semibold leading-none tracking-[-0.07em] text-[#f7f0e4]">Flip 7 is ready<br />when you are.</h2></div><span className="flex items-center gap-2 text-sm font-semibold text-[#f9be4b]">Open the guide <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></span></div></button>
         <div className="stagger-in stagger-5 rounded-2xl border border-white/[0.09] bg-[#12131a] p-7"><CircleHelp className="text-[#42d1b1]" size={24} /><h2 className="mt-5 text-2xl font-semibold tracking-[-0.05em]">No rulebook<br />archaeology.</h2><p className="mt-3 max-w-[280px] text-sm leading-6 text-[#898997]">Short, opinionated guides for the moment someone says, “Wait, how do we play this?”</p></div>
@@ -192,18 +239,38 @@ function EmptyState({ query }: { query: string }) {
   return <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 py-14 text-center"><Filter className="mx-auto text-[#666875]" size={25} /><h3 className="mt-4 text-lg font-semibold">No match for “{query}”</h3><p className="mt-2 text-sm text-[#898997]">Try a shorter title, alternate name, or a broader category.</p></div>;
 }
 
-function Breadcrumbs({ path, categories, onNavigate }: { path: string[]; categories: Record<string, GameCategory>; onNavigate: (slug?: string) => void }) {
-  return <div className="mb-8 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#777984]"><button onClick={() => onNavigate()} className="hover:text-[#f9be4b]" data-testid="button-breadcrumb-home">All games</button>{path.map((slug, index) => { const category = categories[slug]; if (!category) return null; return <span key={slug} className="flex items-center gap-2"><ChevronRight size={13} /><button onClick={() => onNavigate(slug)} className={index === path.length - 1 ? 'text-[#f7f0e4]' : 'hover:text-[#f9be4b]'} data-testid={`button-breadcrumb-${slug}`}>{category.name}</button></span>; })}</div>;
+function Breadcrumbs({ path, categories, onNavigate, currentLabel }: { path: string[]; categories: Record<string, GameCategory>; onNavigate: (slug?: string) => void; currentLabel?: string }) {
+  return <div className="mb-8 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#777984]"><button onClick={() => onNavigate()} className="hover:text-[#f9be4b]" data-testid="button-breadcrumb-home">All games</button>{path.map((slug, index) => { const category = categories[slug]; if (!category) return null; return <span key={slug} className="flex items-center gap-2"><ChevronRight size={13} /><button onClick={() => onNavigate(slug)} className={index === path.length - 1 && !currentLabel ? 'text-[#f7f0e4]' : 'hover:text-[#f9be4b]'} data-testid={`button-breadcrumb-${slug}`}>{category.name}</button></span>; })}{currentLabel && <span className="flex items-center gap-2"><ChevronRight size={13} /><span className="text-[#f7f0e4]" aria-current="page">{currentLabel}</span></span>}</div>;
 }
 
 function CategoryView({ slug, catalog, onCategory, onGame, onBack, favorites, signedIn, onFavorite }: { slug: string; catalog: ReturnType<typeof useCatalog>['catalog']; onCategory: (slug: string) => void; onGame: (slug: string) => void; onBack: () => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void }) {
   const category = catalog.categories[slug];
   if (!category) return <NotFound onHome={onBack} />;
-  const gamesInCategory = catalog.games.filter((game) => game.categorySlugs.includes(slug));
-  const parent = Object.values(catalog.categories).find((item) => item.children?.includes(slug));
-  const crumbs = parent ? [parent.slug, slug] : [slug];
+  const gamesInCategory = getGamesInCategory(catalog, slug);
+  const crumbs = getCategoryPath(slug, catalog.categories).map((item) => item.slug);
   const childSlugs = (category.children || []).filter((child) => Boolean(catalog.categories[child]));
-  return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-12 sm:px-8 sm:pt-16"><Breadcrumbs path={crumbs} categories={catalog.categories} onNavigate={(target) => target ? onCategory(target) : onBack()} /><button onClick={onBack} className="no-print mb-8 flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-category-back"><ArrowLeft size={16} /> Back</button><div className="max-w-[670px]"><div className="flex items-center gap-3"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: category.color }} /><p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: category.color }}>Category field notes</p></div><h1 className="mt-4 text-5xl font-semibold tracking-[-0.08em] sm:text-7xl">{category.name}</h1><p className="mt-5 text-lg leading-8 text-[#a2a2ae]">{category.description}</p></div>{childSlugs.length ? <div className="mt-12"><p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Go deeper</p><div className="grid gap-3 sm:grid-cols-2">{childSlugs.map((child, index) => <CategoryCard key={child} slug={child} category={catalog.categories[child]} count={catalog.games.filter((game) => game.categorySlugs.includes(child)).length} index={index} onOpen={onCategory} />)}</div></div> : null}<div className="mt-12 border-t border-white/[0.09] pt-10"><div className="mb-5 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Guides in this shelf</p><h2 className="mt-2 text-2xl font-semibold tracking-[-0.05em]">{gamesInCategory.length ? `${gamesInCategory.length} game${gamesInCategory.length === 1 ? '' : 's'} to know` : 'Nothing here yet'}</h2></div></div>{gamesInCategory.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{gamesInCategory.map((game, index) => <GameCard key={game.slug} game={game} onOpen={onGame} index={index} favorited={favorites.includes(game.slug)} signedIn={signedIn} onFavorite={onFavorite} />)}</div> : <EmptyState query={category.name} />}</div></section>;
+  return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-12 sm:px-8 sm:pt-16">
+    <Breadcrumbs path={crumbs} categories={catalog.categories} onNavigate={(target) => target ? onCategory(target) : onBack()} />
+    <button onClick={onBack} className="no-print mb-8 flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-category-back"><ArrowLeft size={16} /> Back</button>
+    <div className="max-w-[670px]">
+      <div className="flex items-center gap-3"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: category.color }} /><p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: category.color }}>Category field notes</p></div>
+      <h1 className="mt-4 text-5xl font-semibold tracking-[-0.08em] sm:text-7xl">{category.name}</h1>
+      <p className="mt-5 text-lg leading-8 text-[#a2a2ae]">{category.description}</p>
+    </div>
+    {childSlugs.length > 0 && <div className="mt-12">
+      <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Go deeper</p>
+      <div className="grid gap-3 sm:grid-cols-2">{childSlugs.map((child, index) => <CategoryCard key={child} slug={child} category={catalog.categories[child]} count={getGamesInCategory(catalog, child).length} index={index} onOpen={onCategory} />)}</div>
+    </div>}
+    <div className="mt-12 border-t border-white/[0.09] pt-10">
+      <div className="mb-5">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Guides in this shelf</p>
+        <h2 className="mt-2 text-2xl font-semibold tracking-[-0.05em]">{gamesInCategory.length ? `${gamesInCategory.length} game${gamesInCategory.length === 1 ? '' : 's'} to know` : 'Nothing here yet'}</h2>
+      </div>
+      {gamesInCategory.length
+        ? <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{gamesInCategory.map((game) => <GuideListItem key={game.slug} game={game} onOpen={onGame} favorited={favorites.includes(game.slug)} signedIn={signedIn} onFavorite={onFavorite} />)}</div>
+        : <EmptyState query={category.name} />}
+    </div>
+  </section>;
 }
 
 function Scorekeeper() {
@@ -222,7 +289,13 @@ function LegacyGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRe
 }
 
 function GameView(props: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string }) {
-  return <>{isFullWikiArticle(props.game) ? <WikiGameView {...props} /> : <LegacyGameView {...props} />}<VariationSquares game={props.game} /></>;
+  const primaryCategorySlug = props.game.categorySlugs.find((slug) => props.catalog.categories[slug]);
+  const categoryPath = primaryCategorySlug ? getCategoryPath(primaryCategorySlug, props.catalog.categories).map((category) => category.slug) : [];
+  return <>
+    <div className="mx-auto max-w-[1180px] px-5 sm:px-8"><Breadcrumbs path={categoryPath} categories={props.catalog.categories} onNavigate={(slug) => slug ? props.onCategory(slug) : props.onBack()} currentLabel={props.game.title} /></div>
+    {isFullWikiArticle(props.game) ? <WikiGameView {...props} /> : <LegacyGameView {...props} />}
+    <VariationSquares game={props.game} />
+  </>;
 }
 
 function VariationArticleView({ game, variation, markdown, onBack }: { game: Game; variation: string; markdown: string; onBack: () => void }) {
