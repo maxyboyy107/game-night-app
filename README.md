@@ -1,4 +1,4 @@
-# game night :D (v2.3.1)
+# game night :D (v2.3.2)
 
 Game Night is a searchable, wiki-style guide app for finding, learning, and playing games together.
 
@@ -12,4 +12,5 @@ Game Night is a searchable, wiki-style guide app for finding, learning, and play
 - Game Night sessions with players, notes, scorekeeping, and leaderboards.
 - Separate all-games and Game Night home pages, with Game Night-specific game shelves and a player-count/category picker.
 - Player profiles, favorites, game history, and equipment inventories.
+- Usernames synchronized across devices when Supabase is configured.
 - Browser-based storage, with optional Supabase authentication and data sync.

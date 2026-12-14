@@ -1,7 +1,7 @@
 # Supabase setup
 
 1. Create a Supabase project.
-2. Run `migrations/20261208000000_game_nights.sql` in the SQL Editor.
+2. Run the migrations in timestamp order in the SQL Editor: `20261208000000_game_nights.sql`, then `20261214000000_user_profiles.sql`.
 3. Configure the static frontend with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The anon key is intended for browser use; never put a service-role key in the frontend.
 4. Enable email/password sign-in in Supabase Auth. Email confirmation may be enabled; new users will be told to confirm their address.
 5. Add the deployed site and local dev URL to Supabase Auth's allowed redirect URLs.
@@ -19,3 +19,5 @@ To publish changes from the global catalog editor to every device, issue the sig
 - The `game-night-assets` bucket is public-read for display. Upload/update/delete is restricted to authenticated hosts and storage paths prefixed with the Game Night UUID.
 
 Local mode remains available when Supabase environment variables are absent, but its data is browser-local and is not shared across devices.
+
+The `user_profiles` migration stores account usernames under the authenticated token subject, which supports both Supabase Auth IDs and Clerk IDs. Usernames are read from and written to this table when Supabase is configured; browser-only local mode does not synchronize usernames.

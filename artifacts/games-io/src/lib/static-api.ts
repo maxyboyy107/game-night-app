@@ -20,6 +20,7 @@ import type {
   ProfileUpdate,
 } from "@workspace/api-client-react";
 import { readStoredCatalog, writeStoredCatalog } from "./catalog-storage";
+import { getSupabaseClient } from "./supabase";
 import type { Game, ScorekeeperMode } from "../data/games";
 
 const STORAGE_KEY = "game-night-static-data-v1";
@@ -322,16 +323,81 @@ function profileSummary(data = readData()): ProfileSummary {
   };
 }
 
-export async function getProfile(): Promise<ProfileSummary> {
-  return profileSummary();
+export async function getProfile(accountId?: string): Promise<ProfileSummary> {
+  if (accountId) setStaticAccountId(accountId);
+  const localData = readData();
+  if (activeAccountId === "anonymous") return profileSummary(localData);
+
+  const client = getSupabaseClient();
+  if (!client) return profileSummary(localData);
+
+  const readRemoteUsername = () =>
+    client
+      .from("user_profiles")
+      .select("username")
+      .eq("user_id", activeAccountId)
+      .maybeSingle();
+  const { data: existing, error: readError } = await readRemoteUsername();
+  if (readError) {
+    throw new Error(
+      "Username sync could not be loaded from Supabase. Check the user_profiles migration and RLS policies.",
+      { cause: readError },
+    );
+  }
+  if (existing) {
+    return profileSummary({ ...localData, username: existing.username });
+  }
+
+  const { data: created, error: createError } = await client
+    .from("user_profiles")
+    .insert({ user_id: activeAccountId, username: localData.username })
+    .select("username")
+    .single();
+  if (!createError && created) {
+    return profileSummary({ ...localData, username: created.username });
+  }
+  if (createError?.code === "23505") {
+    const { data: concurrent, error: retryError } = await readRemoteUsername();
+    if (!retryError && concurrent) {
+      return profileSummary({ ...localData, username: concurrent.username });
+    }
+    if (retryError) {
+      throw new Error("Username sync could not be reloaded from Supabase.", {
+        cause: retryError,
+      });
+    }
+  }
+  throw new Error(
+    "Username sync could not be initialized in Supabase. Check the user_profiles migration and RLS policies.",
+    { cause: createError },
+  );
 }
 
 export async function updateProfile(
   input: ProfileUpdate,
+  accountId?: string,
 ): Promise<ProfileSummary> {
+  if (accountId) setStaticAccountId(accountId);
   const username = input.username.trim();
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(username))
     throw new Error("Use 3–20 letters, numbers, or underscores.");
+  const client = activeAccountId !== "anonymous" ? getSupabaseClient() : null;
+  if (client) {
+    const { error } = await client.from("user_profiles").upsert(
+      {
+        user_id: activeAccountId,
+        username,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
+    if (error) {
+      throw new Error(
+        "Username could not be saved to Supabase. Check the user_profiles migration and RLS policies.",
+        { cause: error },
+      );
+    }
+  }
   return profileSummary(updateData((data) => ({ ...data, username })));
 }
 

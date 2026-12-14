@@ -101,6 +101,13 @@ export type CatalogStateRow = {
   updated_at: string;
 };
 
+export type UserProfileRow = {
+  user_id: string;
+  username: string;
+  created_at: string;
+  updated_at: string;
+};
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -111,6 +118,15 @@ type Table<Row, Insert, Update = Partial<Insert>> = {
 export type Database = {
   public: {
     Tables: {
+      user_profiles: Table<
+        UserProfileRow,
+        {
+          user_id: string;
+          username: string;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
       game_nights: Table<
         GameNightRow,
         {

@@ -85,16 +85,15 @@ function Logo({ onClick }: { onClick?: () => void }) {
   return <button onClick={onClick} className="group flex items-center gap-3 text-left" data-testid="button-brand-home"><span className="relative grid h-9 w-9 place-items-center rounded-xl bg-[#f9be4b] text-[#171821] shadow-[0_7px_0_#bb842b] transition-transform group-hover:-translate-y-0.5 group-active:translate-y-0.5 group-active:shadow-[0_3px_0_#bb842b]"><Gamepad2 size={20} strokeWidth={2.6} /></span><span className="font-mono text-lg font-bold tracking-[-0.08em] text-[#f7f0e4]">game night <span className="text-[#f9be4b]">:D</span></span></button>;
 }
 
-function AuthControls({ adminUnlocked }: { adminUnlocked: boolean }) {
+function AuthControls({ adminUnlocked, username }: { adminUnlocked: boolean; username: string }) {
   const { user, isLoaded, signOut } = useAppAuth();
   if (!isLoaded) return <span className="h-8 w-20 animate-pulse rounded-lg bg-white/[0.06]" aria-label="Loading account" />;
   if (!user) return <div className="flex items-center gap-2"><Link href="/sign-in" className="hidden rounded-lg px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4] sm:inline" data-testid="link-sign-in"><LogIn size={14} className="mr-1 inline" /> Sign in</Link><Link href="/sign-up" className="rounded-lg bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="link-sign-up">Join the table</Link></div>;
-  const email = user.primaryEmailAddress?.emailAddress || user.username || 'Signed in';
-  return <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><Link href="/profile" className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#42d1b1] sm:px-2.5" data-testid="link-profile"><Heart size={14} /><span className="hidden sm:inline">Profile</span></Link><Link href="/admin" className="flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b] sm:px-2.5" data-testid="link-admin"><LockKeyhole size={13} /><span>Admin</span>{adminUnlocked && <span className="hidden rounded-full bg-[#42d1b1]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#42d1b1] md:inline">ADMIN</span>}</Link><span className="hidden max-w-[130px] truncate text-xs text-[#898997] xl:inline" title={email} data-testid="text-account-indicator">{email}</span><button type="button" onClick={signOut} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/[0.07] hover:text-[#f7f0e4]" aria-label="Log out" data-testid="button-log-out"><LogOut size={15} /></button></div>;
+  return <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><Link href="/profile" className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#42d1b1] sm:px-2.5" data-testid="link-profile"><Heart size={14} /><span className="hidden sm:inline">Profile</span></Link><Link href="/admin" className="flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b] sm:px-2.5" data-testid="link-admin"><LockKeyhole size={13} /><span>Admin</span>{adminUnlocked && <span className="hidden rounded-full bg-[#42d1b1]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#42d1b1] md:inline">ADMIN</span>}</Link><span className="hidden max-w-[130px] truncate text-xs text-[#898997] lg:inline" title={username} data-testid="text-account-indicator">{username}</span><button type="button" onClick={signOut} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/[0.07] hover:text-[#f7f0e4]" aria-label="Log out" data-testid="button-log-out"><LogOut size={15} /></button></div>;
 }
 
-function Shell({ children, onHome, adminUnlocked }: { children: ReactNode; onHome: () => void; adminUnlocked: boolean }) {
-  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="link-global-games">All games</Link><Link href="/game-night" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-night-home">Game Night</Link></nav><AuthControls adminUnlocked={adminUnlocked} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.3.1</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
+function Shell({ children, onHome, adminUnlocked, username }: { children: ReactNode; onHome: () => void; adminUnlocked: boolean; username: string }) {
+  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="link-global-games">All games</Link><Link href="/game-night" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-night-home">Game Night</Link></nav><AuthControls adminUnlocked={adminUnlocked} username={username} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.3.2</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
 }
 
 function SearchBox({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {
@@ -173,6 +172,16 @@ function gameSupportsPlayerCount(game: Game, count: number) {
   return count >= Math.min(...values) && count <= Math.max(...values);
 }
 
+function getLocalDateKey() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function getLocalDayNumber(dateKey: string) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+}
+
 function getCategoryPath(slug: string, categories: Record<string, GameCategory>) {
   const path: GameCategory[] = [];
   const visited = new Set<string>();
@@ -209,11 +218,15 @@ function Home({ catalog, onCategory, onGame, favorites, signedIn, onFavorite, ni
   const [whatToPlayOpen, setWhatToPlayOpen] = useState(false);
   const [playerCount, setPlayerCount] = useState(4);
   const [categorySlug, setCategorySlug] = useState('');
+  const [today, setToday] = useState(getLocalDateKey);
   const results = useMemo(() => searchCatalog(query, catalog.games, catalog.categories), [query, catalog.games, catalog.categories]);
   const categories = useMemo(
     () => Object.values(catalog.categories).sort((left, right) => left.name.localeCompare(right.name)),
     [catalog.categories],
   );
+  const navigationCategories = catalog.primaryCategories
+    .map((categorySlug) => catalog.categories[categorySlug])
+    .filter((category): category is GameCategory => Boolean(category));
   const suggestedGames = useMemo(() => {
     const categoryGames = categorySlug
       ? new Set(getGamesInCategory(catalog, categorySlug).map((game) => game.slug))
@@ -224,7 +237,16 @@ function Home({ catalog, onCategory, onGame, favorites, signedIn, onFavorite, ni
     );
   }, [catalog, categorySlug, playerCount]);
   const searching = query.trim().length > 0;
-  const featuredGame = catalog.games.find((game) => game.slug === 'flip-7') || catalog.games[0];
+  useEffect(() => {
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const timeout = window.setTimeout(() => setToday(getLocalDateKey()), Math.max(1000, nextMidnight - now.getTime()));
+    return () => window.clearTimeout(timeout);
+  }, [today]);
+  const dailyGames = night ? catalog.games.slice().sort((left, right) => left.slug.localeCompare(right.slug)) : [];
+  const featuredGame = night && dailyGames.length
+    ? dailyGames[getLocalDayNumber(today) % dailyGames.length]
+    : catalog.games.find((game) => game.slug === 'flip-7') || catalog.games[0];
   return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-16 sm:px-8 sm:pt-24">
     <div className="mx-auto max-w-[1180px] text-center">
       <div className="stagger-in inline-flex items-center gap-2 rounded-full border border-[#f9be4b]/25 bg-[#f9be4b]/[0.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#f9be4b]"><Sparkles size={13} /> {night ? `${night.name} · Game Night` : 'Ready when the table is'}</div>
@@ -273,7 +295,7 @@ function Home({ catalog, onCategory, onGame, favorites, signedIn, onFavorite, ni
     </section>}
     {!searching && <>
       <div className="stagger-in stagger-4 my-16 flex items-center gap-4"><span className="h-px flex-1 bg-white/[0.09]" /><span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#666875]">Explore by mood</span><span className="h-px flex-1 bg-white/[0.09]" /></div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{categories.map((category, index) => <CategoryCard key={category.slug} slug={category.slug} category={category} count={getGamesInCategory(catalog, category.slug).length} index={index} onOpen={onCategory} />)}</div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{navigationCategories.map((category, index) => <CategoryCard key={category.slug} slug={category.slug} category={category} count={getGamesInCategory(catalog, category.slug).length} index={index} onOpen={onCategory} />)}</div>
       <div className={`mt-16 grid gap-3 ${featuredGame ? 'lg:grid-cols-[1.2fr_.8fr]' : ''}`}>
         {featuredGame && <button onClick={() => onGame(featuredGame.slug)} className="stagger-in stagger-4 group relative min-h-[230px] overflow-hidden rounded-2xl border border-[#f9be4b]/20 bg-[#302718] p-7 text-left" data-testid="button-featured-game"><div className="absolute -right-12 -top-16 h-64 w-64 rounded-full border-[28px] border-[#f9be4b]/10 transition-transform duration-500 group-hover:scale-110" /><div className="relative flex h-full flex-col justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#f9be4b]">Tonight's quick pick</p><h2 className="mt-3 max-w-[380px] text-4xl font-semibold leading-none tracking-[-0.07em] text-[#f7f0e4]">{featuredGame.title} is ready<br />when you are.</h2></div><span className="flex items-center gap-2 text-sm font-semibold text-[#f9be4b]">Open the guide <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></span></div></button>}
         <div className="stagger-in stagger-5 rounded-2xl border border-white/[0.09] bg-[#12131a] p-7"><CircleHelp className="text-[#42d1b1]" size={24} /><h2 className="mt-5 text-2xl font-semibold tracking-[-0.05em]">No rulebook<br />archaeology.</h2><p className="mt-3 max-w-[280px] text-sm leading-6 text-[#898997]">Short, opinionated guides for the moment someone says, “Wait, how do we play this?”</p></div>
@@ -495,9 +517,9 @@ function AppContent() {
   useEffect(() => {
     let active = true;
     setFavorites([]); setProfileUsername('');
-    if (userId) void getProfile().then((profile) => { if (active) { setFavorites(profile.favorites); setProfileUsername(profile.username); } }).catch((error: unknown) => {
-      console.error('The local profile could not be loaded.', error);
-      if (active) setFavoriteNotice('Your browser profile could not be loaded. Check the saved profile data and try again.');
+    if (userId) void getProfile(userId).then((profile) => { if (active) { setFavorites(profile.favorites); setProfileUsername(profile.username); } }).catch((error: unknown) => {
+      console.error('The account profile could not be loaded.', error);
+      if (active) setFavoriteNotice(error instanceof Error ? error.message : 'The account profile could not be loaded.');
     });
     return () => { active = false; };
   }, [userId]);
@@ -574,7 +596,7 @@ function AppContent() {
           ? <Home key={`night-${selectedNight.id}`} catalog={scopedCatalog} onCategory={(categorySlug) => goCategory(categorySlug, true)} onGame={(gameSlug) => goGame(gameSlug, true)} favorites={favorites} signedIn={Boolean(user)} onFavorite={toggleFavorite} night={selectedNight} />
           : <GameNightsPage catalog={catalog} />
     : path === '/profile'
-      ? user ? <ProfilePage games={catalog.games} favorites={favorites} onFavorite={toggleFavorite} /> : <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 text-center" data-testid="status-profile-sign-in"><h1 className="text-3xl font-semibold">Your games, in one place.</h1><p className="mt-3 text-sm text-[#898997]">Sign in to see favorites, scores, and past tables.</p><Link href="/sign-in" className="mt-6 rounded-xl bg-[#f9be4b] px-5 py-3 text-sm font-bold text-[#171821]" data-testid="link-profile-sign-in">Sign in</Link></div>
+      ? user ? <ProfilePage accountId={user.id} games={catalog.games} favorites={favorites} onFavorite={toggleFavorite} onUsernameChange={setProfileUsername} /> : <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 text-center" data-testid="status-profile-sign-in"><h1 className="text-3xl font-semibold">Your games, in one place.</h1><p className="mt-3 text-sm text-[#898997]">Sign in to see favorites, scores, and past tables.</p><Link href="/sign-in" className="mt-6 rounded-xl bg-[#f9be4b] px-5 py-3 text-sm font-bold text-[#171821]" data-testid="link-profile-sign-in">Sign in</Link></div>
     : segment === 'category' && slug
     ? <CategoryView slug={slug} catalog={activeCatalog} onCategory={(categorySlug) => goCategory(categorySlug, nightScope)} onGame={(gameSlug) => goGame(gameSlug, nightScope)} onBack={nightScope ? goNightHome : goHome} favorites={favorites} signedIn={Boolean(user)} onFavorite={toggleFavorite} />
     : game
@@ -585,7 +607,7 @@ function AppContent() {
   const catalogSurface = catalogLoadState === 'loaded' ? content : catalogLoadState === 'loading'
     ? <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center px-5 text-center text-sm text-[#898997]" role="status">Loading the saved game library…</div>
     : <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 text-center" role="alert"><h1 className="text-2xl font-semibold">The saved game library could not be loaded.</h1><p className="mt-3 text-sm text-[#898997]">Your saved articles were kept safe. Try again before editing the catalog.</p><button onClick={() => void retryCatalogLoad()} className="mt-6 rounded-xl bg-[#f9be4b] px-5 py-3 text-sm font-bold text-[#171821]" data-testid="button-retry-catalog-load">Try again</button></div>;
-  return <Shell onHome={goHome} adminUnlocked={adminUnlocked}>{favoriteNotice && <div role="status" className="mx-auto mt-4 max-w-[1180px] px-5 text-xs text-[#42d1b1]" data-testid="status-favorite-feedback">{favoriteNotice}</div>}{catalogSurface}</Shell>;
+  return <Shell onHome={goHome} adminUnlocked={adminUnlocked} username={profileUsername || 'Player'}>{favoriteNotice && <div role="status" className="mx-auto mt-4 max-w-[1180px] px-5 text-xs text-[#42d1b1]" data-testid="status-favorite-feedback">{favoriteNotice}</div>}{catalogSurface}</Shell>;
 }
 
 function ClerkSignInPage() {
