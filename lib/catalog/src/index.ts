@@ -12,6 +12,9 @@ export type ScorekeeperMode = {
   strategy: 'points' | 'winner';
   direction?: 'highest' | 'lowest';
   targetScore?: number;
+  scorecardFields?: Array<{ id: string; name: string }>;
+  scoreIncrements?: number[];
+  allowNegativeScores?: boolean;
 };
 
 export type Game = {
@@ -211,7 +214,19 @@ export function createSeedCatalog(): CatalogState {
     games: clone(games).map((game) => ({
       ...game,
       scorekeeperModes: [
-        { id: 'points', name: 'Points game', strategy: 'points', direction: 'highest' },
+        {
+          id: 'points',
+          name: game.slug === 'flip-7' ? 'First to 200' : 'Points game',
+          strategy: 'points',
+          direction: 'highest',
+          ...(game.slug === 'flip-7'
+            ? {
+                targetScore: 200,
+                scoreIncrements: [1, 5, 10, 50, 100],
+                allowNegativeScores: false,
+              }
+            : {}),
+        },
         { id: 'winner', name: 'Who won?', strategy: 'winner' },
       ],
       variations: [],
@@ -253,6 +268,35 @@ export function normalizeCatalog(value: unknown): CatalogState {
               name: mode.name,
               strategy: mode.strategy,
               direction: mode.direction === 'lowest' ? 'lowest' : 'highest',
+              ...(Array.isArray(mode.scorecardFields)
+                ? {
+                    scorecardFields: mode.scorecardFields.filter(
+                      (field) =>
+                        field &&
+                        typeof field.id === 'string' &&
+                        typeof field.name === 'string' &&
+                        field.id.length > 0 &&
+                        field.name.trim().length > 0,
+                    ),
+                  }
+                : {}),
+              ...(Array.isArray(mode.scoreIncrements)
+                ? {
+                    scoreIncrements: Array.from(
+                      new Set(
+                        mode.scoreIncrements.filter(
+                          (increment) =>
+                            Number.isSafeInteger(increment) &&
+                            increment > 0 &&
+                            increment <= 10000,
+                        ),
+                      ),
+                    ).slice(0, 6),
+                  }
+                : {}),
+              ...(typeof mode.allowNegativeScores === 'boolean'
+                ? { allowNegativeScores: mode.allowNegativeScores }
+                : {}),
               ...(typeof mode.targetScore === 'number' &&
               Number.isSafeInteger(mode.targetScore) &&
               mode.targetScore > 0

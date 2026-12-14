@@ -75,6 +75,8 @@ export function WikiAdminPanel(props: Props) {
   const [newModeName, setNewModeName] = useState('');
   const [newModeStrategy, setNewModeStrategy] = useState<'points' | 'winner'>('points');
   const [newModeDirection, setNewModeDirection] = useState<'highest' | 'lowest'>('highest');
+  const [newScorecardFieldNames, setNewScorecardFieldNames] = useState<Record<string, string>>({});
+  const [newScoreIncrements, setNewScoreIncrements] = useState<Record<string, string>>({});
   const [inventoryName, setInventoryName] = useState('');
   const [inventoryDescription, setInventoryDescription] = useState('');
   const [inventoryBusy, setInventoryBusy] = useState(false);
@@ -238,10 +240,51 @@ export function WikiAdminPanel(props: Props) {
       return;
     }
     const mode: ScorekeeperMode = newModeStrategy === 'points'
-      ? { id, name, strategy: 'points', direction: newModeDirection }
+      ? { id, name, strategy: 'points', direction: newModeDirection, scoreIncrements: [1, 5, 10, 50, 100], allowNegativeScores: true }
       : { id, name, strategy: 'winner' };
     props.onUpdateGame(selectedGame.slug, { scorekeeperModes: [...modes, mode] });
     setNewModeName('');
+    setEditorError('');
+  };
+
+  const updateScorekeeperMode = (modeId: string, patch: Partial<ScorekeeperMode>) => {
+    if (!selectedGame) return;
+    props.onUpdateGame(selectedGame.slug, {
+      scorekeeperModes: (selectedGame.scorekeeperModes || []).map((mode) =>
+        mode.id === modeId ? { ...mode, ...patch } : mode,
+      ),
+    });
+  };
+
+  const addScorecardField = (mode: ScorekeeperMode) => {
+    if (!selectedGame) return;
+    const name = (newScorecardFieldNames[mode.id] || '').trim();
+    if (!name) return;
+    const fields = mode.scorecardFields || [];
+    const baseId = slugify(name);
+    const id = fields.some((field) => field.id === baseId) ? `${baseId}-${fields.length + 1}` : baseId;
+    updateScorekeeperMode(mode.id, { scorecardFields: [...fields, { id, name }] });
+    setNewScorecardFieldNames((current) => ({ ...current, [mode.id]: '' }));
+    setEditorError('');
+  };
+
+  const addScoreIncrement = (mode: ScorekeeperMode) => {
+    const value = Number(newScoreIncrements[mode.id]);
+    if (!Number.isSafeInteger(value) || value <= 0 || value > 10000) {
+      setEditorError('Score increments must be whole numbers from 1 to 10,000.');
+      return;
+    }
+    const increments = mode.scoreIncrements || [1, 5, 10, 50, 100];
+    if (increments.includes(value)) {
+      setEditorError('That score increment is already available.');
+      return;
+    }
+    if (increments.length >= 6) {
+      setEditorError('A scorekeeper can have up to six quick-add increments.');
+      return;
+    }
+    updateScorekeeperMode(mode.id, { scoreIncrements: [...increments, value].sort((a, b) => a - b) });
+    setNewScoreIncrements((current) => ({ ...current, [mode.id]: '' }));
     setEditorError('');
   };
 
@@ -434,17 +477,46 @@ export function WikiAdminPanel(props: Props) {
                 </div>
                 <aside className="space-y-5">
                   <section className="rounded-2xl border border-white/[0.08] bg-[#171821]/60 p-4" data-testid="section-scorekeeper-config">
-                    <h3 className="mb-3 text-sm font-bold">Scorekeeper modes</h3>
-                    <div className="space-y-2">{(selectedGame.scorekeeperModes || []).map((mode) => <div key={mode.id} className="grid gap-2 rounded-xl border border-white/[0.08] bg-[#12131a] p-3">
-                      <input value={mode.name} onChange={(event) => props.onUpdateGame(selectedGame.slug, { scorekeeperModes: (selectedGame.scorekeeperModes || []).map((item) => item.id === mode.id ? { ...item, name: event.target.value } : item) })} className="admin-input w-full" aria-label={`Mode name ${mode.name}`} />
+                    <h3 className="mb-1 text-sm font-bold">Scorekeeper Creator</h3>
+                    <p className="mb-3 text-[10px] leading-5 text-[#898997]">Configure how scores are entered and what determines the winner.</p>
+                    <div className="space-y-3">{(selectedGame.scorekeeperModes || []).map((mode) => <div key={mode.id} className="space-y-3 rounded-xl border border-white/[0.08] bg-[#12131a] p-3" data-testid={`editor-scorekeeper-mode-${mode.id}`}>
                       <div className="flex gap-2">
-                        <select value={mode.strategy} onChange={(event) => {
-                          const strategy = event.target.value as 'points' | 'winner';
-                          props.onUpdateGame(selectedGame.slug, { scorekeeperModes: (selectedGame.scorekeeperModes || []).map((item) => item.id === mode.id ? (strategy === 'points' ? { ...item, strategy, direction: item.direction || 'highest' } : { id: item.id, name: item.name, strategy }) : item) });
-                        }} className="admin-input min-w-0 flex-1" aria-label={`Strategy for ${mode.name}`}><option value="points">Points</option><option value="winner">Winner only</option></select>
-                        {mode.strategy === 'points' && <select value={mode.direction || 'highest'} onChange={(event) => props.onUpdateGame(selectedGame.slug, { scorekeeperModes: (selectedGame.scorekeeperModes || []).map((item) => item.id === mode.id ? { ...item, direction: event.target.value as 'highest' | 'lowest' } : item) })} className="admin-input" aria-label={`Direction for ${mode.name}`}><option value="highest">Highest wins</option><option value="lowest">Lowest wins</option></select>}
+                        <input value={mode.name} onChange={(event) => updateScorekeeperMode(mode.id, { name: event.target.value })} maxLength={48} className="admin-input min-w-0 flex-1" aria-label={`Mode name ${mode.name}`} data-testid={`input-scorekeeper-name-${mode.id}`} />
                         <button type="button" disabled={(selectedGame.scorekeeperModes || []).length <= 1} onClick={() => props.onUpdateGame(selectedGame.slug, { scorekeeperModes: (selectedGame.scorekeeperModes || []).filter((item) => item.id !== mode.id) })} className="rounded-lg border border-white/10 px-2 text-[#ff9b90] disabled:opacity-30" aria-label={`Remove ${mode.name}`}><Trash2 size={13} /></button>
                       </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="block text-[10px] font-semibold text-[#898997]">Scoring style<select value={mode.strategy} onChange={(event) => {
+                          const strategy = event.target.value as 'points' | 'winner';
+                          updateScorekeeperMode(mode.id, strategy === 'points' ? { strategy, direction: mode.direction || 'highest' } : { strategy });
+                        }} className="admin-input mt-1 w-full" aria-label={`Scoring style for ${mode.name}`} data-testid={`select-scorekeeper-strategy-${mode.id}`}><option value="points">Points / scorecard</option><option value="winner">Pick a winner</option></select></label>
+                        {mode.strategy === 'points' && <label className="block text-[10px] font-semibold text-[#898997]">Winning score<select value={mode.direction || 'highest'} onChange={(event) => updateScorekeeperMode(mode.id, { direction: event.target.value as 'highest' | 'lowest' })} className="admin-input mt-1 w-full" aria-label={`Winning direction for ${mode.name}`}><option value="highest">Highest score wins</option><option value="lowest">Lowest score wins</option></select></label>}
+                      </div>
+                      {mode.strategy === 'points' && <>
+                        <label className="block text-[10px] font-semibold text-[#898997]">Score entry<select value={mode.scorecardFields !== undefined ? 'scorecard' : 'total'} onChange={(event) => updateScorekeeperMode(mode.id, { scorecardFields: event.target.value === 'scorecard' ? (mode.scorecardFields || []) : undefined })} className="admin-input mt-1 w-full" aria-label={`Score entry layout for ${mode.name}`} data-testid={`select-scorekeeper-layout-${mode.id}`}><option value="total">Single total per player</option><option value="scorecard">Custom scorecard with categories</option></select></label>
+                        {mode.scorecardFields !== undefined ? <div className="space-y-2 rounded-lg border border-white/[0.07] p-3">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#42d1b1]">Scorecard categories</p>
+                          {mode.scorecardFields.map((field) => <div key={field.id} className="flex gap-2">
+                            <input value={field.name} onChange={(event) => updateScorekeeperMode(mode.id, { scorecardFields: mode.scorecardFields?.map((item) => item.id === field.id ? { ...item, name: event.target.value } : item) })} className="admin-input min-w-0 flex-1" aria-label={`Scorecard category ${field.name}`} data-testid={`input-scorecard-field-${mode.id}-${field.id}`} />
+                            <button type="button" onClick={() => updateScorekeeperMode(mode.id, { scorecardFields: mode.scorecardFields?.filter((item) => item.id !== field.id) })} className="rounded-lg border border-white/10 px-2 text-[#ff9b90]" aria-label={`Remove scorecard category ${field.name}`}><Trash2 size={13} /></button>
+                          </div>)}
+                          <div className="flex gap-2">
+                            <input value={newScorecardFieldNames[mode.id] || ''} onChange={(event) => setNewScorecardFieldNames((current) => ({ ...current, [mode.id]: event.target.value }))} onKeyDown={(event) => event.key === 'Enter' && addScorecardField(mode)} maxLength={48} placeholder="New category (e.g. Full house)" className="admin-input min-w-0 flex-1" aria-label={`New scorecard category for ${mode.name}`} />
+                            <button type="button" onClick={() => addScorecardField(mode)} disabled={!(newScorecardFieldNames[mode.id] || '').trim()} className="admin-action disabled:opacity-40"><Plus size={13} />Add</button>
+                          </div>
+                        </div> : null}
+                        {mode.targetScore !== undefined && <label className="block text-[10px] font-semibold text-[#898997]">Target score<input type="number" min={1} max={1000000} value={mode.targetScore} onChange={(event) => {
+                          const targetScore = Number(event.target.value);
+                          if (Number.isSafeInteger(targetScore) && targetScore > 0) updateScorekeeperMode(mode.id, { targetScore });
+                          else if (!event.target.value) updateScorekeeperMode(mode.id, { targetScore: undefined });
+                        }} className="admin-input mt-1 w-full" aria-label={`Target score for ${mode.name}`} data-testid={`input-scorekeeper-target-${mode.id}`} /></label>}
+                        {mode.targetScore === undefined && <button type="button" onClick={() => updateScorekeeperMode(mode.id, { targetScore: 100 })} className="text-left text-[10px] font-semibold text-[#f9be4b] hover:underline">+ Add a target score</button>}
+                        <div>
+                          <p className="text-[10px] font-semibold text-[#898997]">Quick-add buttons</p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">{(mode.scoreIncrements || [1, 5, 10, 50, 100]).map((increment) => <span key={increment} className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-1 text-[10px] text-[#c2c0c0]">+{increment}<button type="button" disabled={(mode.scoreIncrements || [1, 5, 10, 50, 100]).length <= 1} onClick={() => updateScorekeeperMode(mode.id, { scoreIncrements: (mode.scoreIncrements || [1, 5, 10, 50, 100]).filter((item) => item !== increment) })} aria-label={`Remove ${increment} point increment`} className="text-[#ff9b90] disabled:opacity-30">×</button></span>)}</div>
+                          <div className="mt-2 flex gap-2"><input type="number" min={1} max={10000} value={newScoreIncrements[mode.id] || ''} onChange={(event) => setNewScoreIncrements((current) => ({ ...current, [mode.id]: event.target.value }))} onKeyDown={(event) => event.key === 'Enter' && addScoreIncrement(mode)} placeholder="Custom increment" className="admin-input min-w-0 flex-1" aria-label={`Custom score increment for ${mode.name}`} /><button type="button" onClick={() => addScoreIncrement(mode)} className="admin-action"><Plus size={13} />Add</button></div>
+                        </div>
+                        <label className="flex items-center gap-2 text-[10px] font-semibold text-[#a2a2ae]"><input type="checkbox" checked={mode.allowNegativeScores ?? true} onChange={(event) => updateScorekeeperMode(mode.id, { allowNegativeScores: event.target.checked })} data-testid={`check-scorekeeper-negative-${mode.id}`} />Allow negative scores (useful for golf-style scoring)</label>
+                      </>}
                     </div>)}</div>
                     <div className="mt-3 space-y-2"><input value={newModeName} onChange={(event) => setNewModeName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addScorekeeperMode()} maxLength={48} placeholder="New mode name" className="admin-input w-full" /><div className="flex gap-2"><select value={newModeStrategy} onChange={(event) => setNewModeStrategy(event.target.value as 'points' | 'winner')} className="admin-input min-w-0 flex-1" aria-label="New mode strategy"><option value="points">Points</option><option value="winner">Winner only</option></select>{newModeStrategy === 'points' && <select value={newModeDirection} onChange={(event) => setNewModeDirection(event.target.value as 'highest' | 'lowest')} className="admin-input" aria-label="New mode direction"><option value="highest">Highest</option><option value="lowest">Lowest</option></select>}<button type="button" onClick={addScorekeeperMode} disabled={!newModeName.trim()} className="admin-action disabled:opacity-40"><Plus size={13} />Add</button></div></div>
                   </section>

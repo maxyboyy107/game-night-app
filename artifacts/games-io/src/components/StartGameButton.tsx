@@ -56,10 +56,8 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
           ? user?.username || username || profile.username
           : profile.username,
       );
-      setFamilyMembers(gameNight.currentNightId
-        ? gameNight.familyProfiles.map((member) => ({ id: member.id, name: member.name, isActive: member.isActive, createdAt: member.createdAt }))
-        : profile.familyMembers || []);
-    }).catch(() => setError('Family profiles could not be loaded. You can still add guest names.'));
+      setFamilyMembers(gameNight.currentNightId ? [] : profile.familyMembers || []);
+    }).catch(() => setError('Your account profile could not be loaded. You can still add guest names.'));
   };
   const begin = async () => {
     if (!signedIn) return;
@@ -88,7 +86,10 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
     } catch { setError('Could not start this saved game. Try again.'); }
     finally { setBusy(false); }
   };
-  const activeMembers = familyMembers.filter((member) => member.isActive && (!gameNight.currentNightId || gameNight.activePlayerIds.includes(member.id)));
+  const activeMembers = gameNight.currentNightId
+    ? gameNight.familyProfiles.filter((member) => member.isActive && gameNight.activePlayerIds.includes(member.id))
+    : familyMembers.filter((member) => member.isActive);
+  const profileTypeLabel = gameNight.currentNightId ? 'Game Night profile' : 'Family profile';
   return <>
     {signedIn ? <button type="button" onClick={openDialog} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid={`button-start-game-${game.slug}`}><ArrowRight size={16} /> Start game</button> : <Link href="/sign-in" className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-4 py-3 text-sm font-bold text-[#171821]" data-testid={`link-start-game-sign-in-${game.slug}`}>Sign in to start a saved game <ArrowRight size={16} /></Link>}
     {open && <div className="fixed inset-0 z-40 grid place-items-center bg-[#090a0e]/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Start ${game.title}`} data-testid="dialog-start-game">
@@ -113,11 +114,11 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
                 setPlayers((current) => current.map((entry, i) => i === index ? { name: member?.name || '', familyMemberId: member?.id || null } : entry));
               }} className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#171821] px-3 text-sm font-normal normal-case tracking-normal text-[#f7f0e4] outline-none focus:border-[#f9be4b]/50" aria-label={`Player ${index + 2} type`} data-testid={`select-start-player-type-${index}`}>
                 <option value="guest">Guest name</option>
-                {activeMembers.filter((member) => !alreadyChosen.has(member.id)).map((member) => <option key={member.id} value={`family:${member.id}`}>Family profile · {member.name}</option>)}
-                {selectedMember && <option value={`family:${selectedMember.id}`}>Family profile · {selectedMember.name}</option>}
+                {activeMembers.filter((member) => !alreadyChosen.has(member.id)).map((member) => <option key={member.id} value={`family:${member.id}`}>{profileTypeLabel} · {member.name}</option>)}
+                {selectedMember && <option value={`family:${selectedMember.id}`}>{profileTypeLabel} · {selectedMember.name}</option>}
               </select>
             </label>
-            {player.familyMemberId ? <p className="mt-2 rounded-lg border border-[#42d1b1]/15 bg-[#42d1b1]/[0.06] px-3 py-2 text-sm font-semibold text-[#42d1b1]">Family profile: {selectedMember?.name || player.name}</p> : <label className="mt-3 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#898997]">Guest name<input value={player.name} onChange={(event) => setPlayers((current) => current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} maxLength={32} className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#171821] px-3 text-sm normal-case tracking-normal outline-none focus:border-[#f9be4b]/50" aria-label={`Guest player ${index + 2} name`} data-testid={`input-start-player-${index + 1}`} /></label>}
+            {player.familyMemberId ? <p className="mt-2 rounded-lg border border-[#42d1b1]/15 bg-[#42d1b1]/[0.06] px-3 py-2 text-sm font-semibold text-[#42d1b1]">{profileTypeLabel}: {selectedMember?.name || player.name}</p> : <label className="mt-3 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#898997]">Guest name<input value={player.name} onChange={(event) => setPlayers((current) => current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} maxLength={32} className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#171821] px-3 text-sm normal-case tracking-normal outline-none focus:border-[#f9be4b]/50" aria-label={`Guest player ${index + 2} name`} data-testid={`input-start-player-${index + 1}`} /></label>}
           </div>;
         })}</div>
         <button type="button" disabled={players.length >= 7} onClick={() => setPlayers((current) => [...current, { name: '', familyMemberId: null }])} className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#42d1b1] disabled:opacity-40" data-testid="button-add-start-player"><Plus size={14} /> Add player ({players.length + 1}/8)</button>

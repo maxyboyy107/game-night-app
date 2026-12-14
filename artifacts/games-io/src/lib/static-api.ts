@@ -26,6 +26,17 @@ const STORAGE_KEY = "game-night-static-data-v1";
 const PROFILE_GAMES_QUERY_KEY = ["profile-games"];
 let activeAccountId = "anonymous";
 
+type StoredSessionPlayer = GameSession["players"][number] & {
+  scorecard?: Record<string, number | null>;
+};
+
+export type StoredGameSession = Omit<GameSession, "players"> & {
+  players: StoredSessionPlayer[];
+  scorecardFields?: NonNullable<ScorekeeperMode["scorecardFields"]>;
+  scoreIncrements?: number[];
+  allowNegativeScores?: boolean;
+};
+
 export function setStaticAccountId(accountId: string): void {
   activeAccountId = accountId || "anonymous";
 }
@@ -40,7 +51,7 @@ type StaticData = {
   avatarPath: string | null;
   favorites: string[];
   familyMembers: FamilyMember[];
-  games: GameSession[];
+  games: StoredGameSession[];
   adminUnlocked: boolean;
 };
 
@@ -107,7 +118,7 @@ function updateData(change: (data: StaticData) => StaticData): StaticData {
   return next;
 }
 
-function allGames(): GameSession[] {
+function allGames(): StoredGameSession[] {
   return readData()
     .games.slice()
     .sort((a, b) => b.playedAt.localeCompare(a.playedAt));
@@ -174,6 +185,7 @@ type SessionInput = {
     isYou: boolean;
     familyMemberId?: string | null;
     isWinner?: boolean;
+    scorecard?: Record<string, number | null>;
   }>;
 };
 
@@ -185,7 +197,7 @@ function createSession(
   existingId?: string,
   gameOverride?: Game,
   modeOverride?: ScorekeeperMode,
-): GameSession {
+): StoredGameSession {
   const mode =
     modeOverride?.id === input.modeId
       ? modeOverride
@@ -202,7 +214,21 @@ function createSession(
       : null;
   const players = input.players.map((player) => ({
     name: player.name,
-    score: strategy === "winner" ? null : (player.score ?? 0),
+    score: strategy === "winner"
+      ? null
+      : mode.scorecardFields?.length
+        ? Object.values(player.scorecard || {}).reduce<number>((sum, score) => sum + (score ?? 0), 0)
+        : (player.score ?? 0),
+    ...(mode.scorecardFields?.length
+      ? {
+          scorecard: Object.fromEntries(
+            mode.scorecardFields.map((field) => [
+              field.id,
+              player.scorecard?.[field.id] ?? null,
+            ]),
+          ),
+        }
+      : {}),
     isYou: player.isYou,
     familyMemberId: player.familyMemberId || null,
     isWinner:
@@ -242,6 +268,15 @@ function createSession(
     note: input.note || null,
     source,
     playedAt,
+    ...(mode.scorecardFields?.length
+      ? { scorecardFields: mode.scorecardFields }
+      : {}),
+    ...(mode.scoreIncrements?.length
+      ? { scoreIncrements: mode.scoreIncrements }
+      : {}),
+    ...(mode.allowNegativeScores !== undefined
+      ? { allowNegativeScores: mode.allowNegativeScores }
+      : {}),
   };
 }
 
@@ -526,13 +561,13 @@ export async function startGameSession(
   gameSlug: string,
   input: GameSessionInput,
   gameOverride?: Game,
-): Promise<GameSession> {
+): Promise<StoredGameSession> {
   const session = createSession(gameSlug, input, "live", "active", undefined, gameOverride);
   updateData((data) => ({ ...data, games: [session, ...data.games] }));
   return session;
 }
 
-export async function getGameSession(id: string): Promise<GameSession> {
+export async function getGameSession(id: string): Promise<StoredGameSession> {
   const session = readData().games.find((game) => game.id === id);
   if (!session) throw new Error("Saved game was not found in this browser.");
   return session;
@@ -540,9 +575,13 @@ export async function getGameSession(id: string): Promise<GameSession> {
 
 export async function finishGameSession(
   id: string,
-  input: GameSessionFinish,
-): Promise<GameSession> {
-  let updated: GameSession | undefined;
+  input: GameSessionFinish & {
+    players: Array<GameSessionFinish["players"][number] & {
+      scorecard?: Record<string, number | null>;
+    }>;
+  },
+): Promise<StoredGameSession> {
+  let updated: StoredGameSession | undefined;
   updateData((data) => ({
     ...data,
     games: data.games.map((game) => {
@@ -567,6 +606,15 @@ export async function finishGameSession(
           ...(game.scoreDirection ? { direction: game.scoreDirection } : {}),
           ...(typeof game.targetScore === "number"
             ? { targetScore: game.targetScore }
+            : {}),
+          ...(game.scorecardFields?.length
+            ? { scorecardFields: game.scorecardFields }
+            : {}),
+          ...(game.scoreIncrements?.length
+            ? { scoreIncrements: game.scoreIncrements }
+            : {}),
+          ...(game.allowNegativeScores !== undefined
+            ? { allowNegativeScores: game.allowNegativeScores }
             : {}),
         },
       );
