@@ -1,4 +1,4 @@
-# game night :D (v2.3.2)
+# game night :D (v2.4.0)
 
 Game Night is a searchable, wiki-style guide app for finding, learning, and playing games together.
 
@@ -13,4 +13,19 @@ Game Night is a searchable, wiki-style guide app for finding, learning, and play
 - Separate all-games and Game Night home pages, with Game Night-specific game shelves and a player-count/category picker.
 - Player profiles, favorites, game history, and equipment inventories.
 - Usernames synchronized across devices when Supabase is configured.
+- Game Night invitations, member controls, live score sharing, and undo for the host.
+- Feedback posts, article edit suggestions, admin replies, and in-app notifications.
+- Article and individual-section printing with clean, paper-friendly output.
 - Browser-based storage, with optional Supabase authentication and data sync.
+
+## Supabase setup
+
+Apply the migrations in timestamp order, including
+`supabase/migrations/20261215000000_v24_community_live.sql` after the existing
+Game Night and user profile migrations. Configure the app with its Supabase URL
+and anon key. Community features, cross-device Game Nights, and live score
+sharing require a signed-in Supabase account.
+
+To enable community administration, set the trusted
+`app_metadata.catalog_admin` JWT claim to `true` for the intended Supabase user.
+Do not use user-editable metadata for this claim.

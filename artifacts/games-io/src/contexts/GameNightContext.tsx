@@ -23,6 +23,7 @@ import {
 const LOCAL_NIGHTS_KEY = "game-night-shared-nights-v2";
 const CURRENT_NIGHT_KEY = "game-night-current-v2";
 const ACTIVE_PLAYERS_KEY = "game-night-active-players-v2";
+const HIDDEN_NIGHTS_KEY = "game-night-hidden-nights-v1";
 
 export type GameNight = {
   id: string;
@@ -122,6 +123,9 @@ type GameNightContextValue = GameNightWorkspace & {
   isHost: boolean;
   createGameNight: (name: string) => Promise<GameNight>;
   joinGameNight: (joinCode: string) => Promise<GameNight>;
+  hideGameNight: (id: string) => Promise<void>;
+  leaveGameNight: (id: string) => Promise<void>;
+  deleteGameNight: (id: string) => Promise<void>;
   selectGameNight: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
   addFamilyProfile: (name: string) => Promise<FamilyProfile>;
@@ -247,6 +251,30 @@ function saveSelectedNight(userId: string, nightId: string): void {
   window.localStorage.setItem(
     localStorageKey(CURRENT_NIGHT_KEY, userId),
     nightId,
+  );
+}
+
+function readHiddenNightIds(userId: string): string[] {
+  const stored = window.localStorage.getItem(
+    localStorageKey(HIDDEN_NIGHTS_KEY, userId),
+  );
+  if (!stored) return [];
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (!Array.isArray(parsed) || parsed.some((id) => typeof id !== "string")) {
+      throw new Error("Saved hidden Game Nights have an invalid shape.");
+    }
+    return parsed;
+  } catch (error) {
+    console.error("Hidden Game Night state could not be read.", error);
+    throw new Error("Saved hidden Game Night state is invalid.");
+  }
+}
+
+function saveHiddenNightIds(userId: string, ids: string[]): void {
+  window.localStorage.setItem(
+    localStorageKey(HIDDEN_NIGHTS_KEY, userId),
+    JSON.stringify(Array.from(new Set(ids))),
   );
 }
 
@@ -407,8 +435,10 @@ export function GameNightProvider({ children }: { children: ReactNode }) {
       setError("");
       try {
         if (!isSupabaseConfigured) {
+          const hiddenNightIds = new Set(readHiddenNightIds(user.id));
           const accessible = readLocalNights().filter((night) =>
-            night.memberUserIds.includes(user.id),
+            night.memberUserIds.includes(user.id) &&
+            !hiddenNightIds.has(night.id),
           );
           const selected =
             accessible.find(
@@ -445,11 +475,13 @@ export function GameNightProvider({ children }: { children: ReactNode }) {
         const client = requireSupabase();
         const { data: membershipRows, error: membershipsError } = await client
           .from("game_night_members")
-          .select("game_night_id, role")
+          .select("game_night_id, role, hidden_at")
           .eq("user_id", user.id);
         if (membershipsError) throw membershipsError;
 
-        const memberships = membershipRows || [];
+        const memberships = (membershipRows || []).filter(
+          (membership) => !membership.hidden_at,
+        );
         const ids = memberships.map((membership) => membership.game_night_id);
         if (!ids.length) {
           setWorkspace(emptyWorkspace);
@@ -680,6 +712,10 @@ export function GameNightProvider({ children }: { children: ReactNode }) {
       const match = nights.find((night) => night.joinCode === normalizedCode);
       if (!match)
         throw new Error("No Game Night matches that code in this browser.");
+      saveHiddenNightIds(
+        user.id,
+        readHiddenNightIds(user.id).filter((id) => id !== match.id),
+      );
       if (!match.memberUserIds.includes(user.id)) {
         match.memberUserIds.push(user.id);
         writeLocalNights(nights);
@@ -698,6 +734,84 @@ export function GameNightProvider({ children }: { children: ReactNode }) {
       };
     },
     [refresh, user?.id],
+  );
+
+  const hideGameNight = useCallback(
+    async (id: string) => {
+      if (!user?.id) throw new Error("Sign in before hiding a Game Night.");
+      const target = workspace.gameNights.find((night) => night.id === id);
+      if (!target) throw new Error("That Game Night is not available.");
+      if (target.role !== "player") {
+        throw new Error("Only a member can hide this Game Night.");
+      }
+      if (isSupabaseConfigured) {
+        const { error: hideError } = await requireSupabase().rpc(
+          "hide_game_night",
+          { p_game_night_id: id },
+        );
+        if (hideError) throw hideError;
+      } else {
+        saveHiddenNightIds(user.id, [...readHiddenNightIds(user.id), id]);
+      }
+      await refresh();
+    },
+    [refresh, user?.id, workspace.gameNights],
+  );
+
+  const leaveGameNight = useCallback(
+    async (id: string) => {
+      if (!user?.id) throw new Error("Sign in before leaving a Game Night.");
+      const target = workspace.gameNights.find((night) => night.id === id);
+      if (!target) throw new Error("That Game Night is not available.");
+      if (target.role !== "player") {
+        throw new Error("Only a member can leave this Game Night.");
+      }
+      if (isSupabaseConfigured) {
+        const { error: leaveError } = await requireSupabase().rpc(
+          "leave_game_night",
+          { p_game_night_id: id },
+        );
+        if (leaveError) throw leaveError;
+      } else {
+        const nights = readLocalNights();
+        const localNight = nights.find((night) => night.id === id);
+        if (!localNight || !localNight.memberUserIds.includes(user.id)) {
+          throw new Error("Game Night membership could not be found.");
+        }
+        localNight.memberUserIds = localNight.memberUserIds.filter(
+          (memberId) => memberId !== user.id,
+        );
+        writeLocalNights(nights);
+      }
+      await refresh();
+    },
+    [refresh, user?.id, workspace.gameNights],
+  );
+
+  const deleteGameNight = useCallback(
+    async (id: string) => {
+      if (!user?.id) throw new Error("Sign in before deleting a Game Night.");
+      const target = workspace.gameNights.find((night) => night.id === id);
+      if (!target || target.role !== "host") {
+        throw new Error("Only the host can delete this Game Night.");
+      }
+      if (isSupabaseConfigured) {
+        const { error: deleteError } = await requireSupabase().rpc(
+          "delete_game_night",
+          { p_game_night_id: id },
+        );
+        if (deleteError) throw deleteError;
+      } else {
+        const nights = readLocalNights();
+        const localNight = nights.find((night) => night.id === id);
+        if (!localNight || localNight.hostUserId !== user.id) {
+          throw new Error("Only the host can delete this Game Night.");
+        }
+        writeLocalNights(nights.filter((night) => night.id !== id));
+      }
+      await refresh();
+    },
+    [refresh, user?.id, workspace.gameNights],
   );
 
   const selectGameNight = useCallback(
@@ -1245,6 +1359,9 @@ export function GameNightProvider({ children }: { children: ReactNode }) {
       isHost: Boolean(isHost),
       createGameNight,
       joinGameNight,
+      hideGameNight,
+      leaveGameNight,
+      deleteGameNight,
       selectGameNight,
       refresh: () => refresh(),
       addFamilyProfile,
@@ -1267,6 +1384,9 @@ export function GameNightProvider({ children }: { children: ReactNode }) {
       isHost,
       createGameNight,
       joinGameNight,
+      hideGameNight,
+      leaveGameNight,
+      deleteGameNight,
       selectGameNight,
       refresh,
       addFamilyProfile,

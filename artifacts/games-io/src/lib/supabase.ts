@@ -108,6 +108,52 @@ export type UserProfileRow = {
   updated_at: string;
 };
 
+export type LiveGameSessionRow = {
+  id: string;
+  game_night_id: string;
+  host_user_id: string;
+  game_slug: string;
+  game_title: string;
+  mode_name: string;
+  score_direction: "highest" | "lowest" | null;
+  players: Json;
+  started_at: string;
+  updated_at: string;
+  is_live: boolean;
+};
+
+export type FeedbackPostRow = {
+  id: string;
+  post_type: "feedback" | "edit_suggestion";
+  title: string;
+  body: string;
+  game_slug: string | null;
+  section_title: string | null;
+  author_user_id: string;
+  author_name: string;
+  created_at: string;
+};
+
+export type FeedbackReplyRow = {
+  id: string;
+  post_id: string;
+  author_user_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+};
+
+export type AppNotificationRow = {
+  id: string;
+  audience: "admin" | "user";
+  recipient_user_id: string | null;
+  post_id: string | null;
+  message: string;
+  href: string;
+  created_at: string;
+  read_at: string | null;
+};
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -143,12 +189,14 @@ export type Database = {
           user_id: string;
           role: "host" | "player";
           joined_at: string;
+          hidden_at: string | null;
         },
         {
           game_night_id: string;
           user_id: string;
           role?: "host" | "player";
           joined_at?: string;
+          hidden_at?: string | null;
         }
       >;
       family_profiles: Table<
@@ -243,6 +291,61 @@ export type Database = {
           created_at?: string;
         }
       >;
+      live_game_sessions: Table<
+        LiveGameSessionRow,
+        {
+          id: string;
+          game_night_id: string;
+          host_user_id: string;
+          game_slug: string;
+          game_title: string;
+          mode_name: string;
+          score_direction?: "highest" | "lowest" | null;
+          players: Json;
+          started_at: string;
+          updated_at?: string;
+          is_live?: boolean;
+        }
+      >;
+      feedback_posts: Table<
+        FeedbackPostRow,
+        {
+          id?: string;
+          post_type: "feedback" | "edit_suggestion";
+          title: string;
+          body: string;
+          game_slug?: string | null;
+          section_title?: string | null;
+          author_user_id?: string;
+          author_name?: string;
+          created_at?: string;
+        }
+      >;
+      feedback_replies: Table<
+        FeedbackReplyRow,
+        {
+          id?: string;
+          post_id: string;
+          author_user_id?: string;
+          author_name?: string;
+          body: string;
+          created_at?: string;
+        }
+      >;
+      app_notifications: Table<
+        AppNotificationRow,
+        {
+          id?: string;
+          audience: "admin" | "user";
+          recipient_user_id?: string | null;
+          post_id?: string | null;
+          message: string;
+          href: string;
+          created_at?: string;
+          read_at?: string | null;
+        },
+        { read_at?: string | null }
+      >;
       catalog_state: Table<
         CatalogStateRow,
         {
@@ -257,6 +360,19 @@ export type Database = {
     Functions: {
       create_game_night: { Args: { p_name: string }; Returns: GameNightRow };
       join_game_night: { Args: { p_join_code: string }; Returns: GameNightRow };
+      hide_game_night: {
+        Args: { p_game_night_id: string };
+        Returns: undefined;
+      };
+      leave_game_night: {
+        Args: { p_game_night_id: string };
+        Returns: undefined;
+      };
+      delete_game_night: {
+        Args: { p_game_night_id: string };
+        Returns: undefined;
+      };
+      is_catalog_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       global_game_leaderboard: {
         Args: { p_game_slug: string; p_mode_id: string; p_limit?: number };
         Returns: Array<{

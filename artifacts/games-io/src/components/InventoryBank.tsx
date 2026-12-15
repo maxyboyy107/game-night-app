@@ -11,7 +11,7 @@ type InventoryBankProps = {
 
 export function InventoryBank({ game, items, adminUnlocked, onRemove }: InventoryBankProps) {
   return (
-    <section className="mt-12 border-t border-white/[0.09] pt-10" data-testid={`section-inventory-${game.slug}`}>
+    <section className="no-print mt-12 border-t border-white/[0.09] pt-10" data-testid={`section-inventory-${game.slug}`}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Inventory bank</p>

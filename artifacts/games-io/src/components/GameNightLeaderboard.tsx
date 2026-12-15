@@ -135,7 +135,7 @@ export function GameNightLeaderboard({ game }: Props) {
 
   return (
     <section
-      className="mt-8 rounded-2xl border border-white/[0.09] bg-[#171821]/75 p-5"
+      className="no-print mt-8 rounded-2xl border border-white/[0.09] bg-[#171821]/75 p-5"
       data-testid="section-game-night-leaderboard"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

@@ -36,7 +36,7 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
   const [open, setOpen] = useState(false);
   const [accountName, setAccountName] = useState(username || 'You');
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
-  const [players, setPlayers] = useState<PlayerDraft[]>([{ name: '', familyMemberId: null }]);
+  const [players, setPlayers] = useState<PlayerDraft[]>([]);
   const [modeId, setModeId] = useState(game.scorekeeperModes?.[0]?.id || 'points');
   const [variation, setVariation] = useState('');
   const [note, setNote] = useState('');
@@ -47,7 +47,7 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
     setModeId(modes[0].id);
     setOpen(true);
     setError('');
-    setPlayers([{ name: '', familyMemberId: null }]);
+    setPlayers([]);
     setVariation('');
     setNote('');
     void getProfile().then((profile) => {
@@ -61,15 +61,16 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
   };
   const begin = async () => {
     if (!signedIn) return;
-    if (gameNight.currentNightId && gameNight.activePlayerIds.length === 0) {
-      setError('Choose active family profiles in Game Nights before starting this table.');
-      return;
-    }
     const playerInputs = [
       { name: accountName.trim() || 'You', isYou: true, familyMemberId: null },
-      ...players.map((player) => ({ name: player.name.trim(), isYou: false, familyMemberId: player.familyMemberId })),
+      ...players
+        .filter((player) => player.familyMemberId || player.name.trim())
+        .map((player) => ({
+          name: player.name.trim() || 'Guest',
+          isYou: false,
+          familyMemberId: player.familyMemberId,
+        })),
     ];
-    if (playerInputs.some((player) => !player.name)) { setError('Give every guest a name first.'); return; }
     if (new Set(players.map((player) => player.familyMemberId).filter(Boolean)).size !== players.filter((player) => player.familyMemberId).length) {
       setError('A family profile can only be at the table once.');
       return;
@@ -118,12 +119,13 @@ export function StartGameButton({ game: catalogGame, signedIn, username }: { gam
                 {selectedMember && <option value={`family:${selectedMember.id}`}>{profileTypeLabel} · {selectedMember.name}</option>}
               </select>
             </label>
-            {player.familyMemberId ? <p className="mt-2 rounded-lg border border-[#42d1b1]/15 bg-[#42d1b1]/[0.06] px-3 py-2 text-sm font-semibold text-[#42d1b1]">{profileTypeLabel}: {selectedMember?.name || player.name}</p> : <label className="mt-3 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#898997]">Guest name<input value={player.name} onChange={(event) => setPlayers((current) => current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} maxLength={32} className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#171821] px-3 text-sm normal-case tracking-normal outline-none focus:border-[#f9be4b]/50" aria-label={`Guest player ${index + 2} name`} data-testid={`input-start-player-${index + 1}`} /></label>}
+            {player.familyMemberId ? <p className="mt-2 rounded-lg border border-[#42d1b1]/15 bg-[#42d1b1]/[0.06] px-3 py-2 text-sm font-semibold text-[#42d1b1]">{profileTypeLabel}: {selectedMember?.name || player.name}</p> : <label className="mt-3 block text-[10px] font-semibold uppercase tracking-[0.12em] text-[#898997]">Guest name (optional)<input value={player.name} onChange={(event) => setPlayers((current) => current.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} maxLength={32} className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#171821] px-3 text-sm normal-case tracking-normal outline-none focus:border-[#f9be4b]/50" aria-label={`Optional guest player ${index + 2} name`} data-testid={`input-start-player-${index + 1}`} /></label>}
           </div>;
         })}</div>
+        <p className="mt-3 text-xs text-[#898997]">You can start with just your account. Add a profile or guest only if they’re playing.</p>
         <button type="button" disabled={players.length >= 7} onClick={() => setPlayers((current) => [...current, { name: '', familyMemberId: null }])} className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#42d1b1] disabled:opacity-40" data-testid="button-add-start-player"><Plus size={14} /> Add player ({players.length + 1}/8)</button>
         {error && <p role="alert" className="mt-3 text-sm text-[#ff9b90]" data-testid="status-start-game-error">{error}</p>}
-        <button type="button" disabled={busy || players.length < 1} onClick={() => void begin()} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#f9be4b] py-3 text-sm font-bold text-[#171821] disabled:opacity-50" data-testid="button-confirm-start-game">{busy ? 'Starting table…' : 'Create saved game'} <ArrowRight size={15} /></button>
+        <button type="button" disabled={busy} onClick={() => void begin()} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#f9be4b] py-3 text-sm font-bold text-[#171821] disabled:opacity-50" data-testid="button-confirm-start-game">{busy ? 'Starting table…' : 'Create saved game'} <ArrowRight size={15} /></button>
       </div>
     </div>}
   </>;

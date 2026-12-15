@@ -78,6 +78,7 @@
   "dependencies": {
     "@clerk/react": "^6.16.1",
     "@clerk/themes": "^2.4.57",
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "qrcode.react": "^4.2.0"
   }
 }

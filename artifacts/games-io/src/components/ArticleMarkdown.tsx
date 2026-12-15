@@ -1,4 +1,111 @@
-import { useMemo, type ElementType, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
+import { Printer } from 'lucide-react';
+
+export type ArticleSection = {
+  id: string;
+  title: string;
+  level: number;
+  markdown: string;
+};
+
+export function getArticleSections(markdown: string): ArticleSection[] {
+  const blocks = (markdown || '')
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const headings = blocks.flatMap((block, index) => {
+    const match = /^(#{1,5})\s+(.+)$/.exec(block);
+    return match
+      ? [{ index, level: match[1].length, title: match[2] }]
+      : [];
+  });
+  return headings.map((heading) => {
+    const nextHeading = headings.find(
+      (item) => item.index > heading.index && item.level <= heading.level,
+    );
+    return {
+      id: `block-${heading.index}`,
+      title: heading.title,
+      level: heading.level,
+      markdown: blocks
+        .slice(heading.index, nextHeading?.index)
+        .join('\n\n'),
+    };
+  });
+}
+
+export function ArticlePrintControls({
+  markdown,
+  articleTitle,
+}: {
+  markdown: string;
+  articleTitle: string;
+}) {
+  const sections = useMemo(() => getArticleSections(markdown), [markdown]);
+  const [selectedId, setSelectedId] = useState('');
+  const [printing, setPrinting] = useState<ArticleSection | null>(null);
+  const selectedSection = sections.find((section) => section.id === selectedId);
+
+  useEffect(() => {
+    if (!printing) return;
+    let active = true;
+    const cleanup = () => {
+      if (!active) return;
+      active = false;
+      document.body.classList.remove('print-section-mode');
+      setPrinting(null);
+    };
+    document.body.classList.add('print-section-mode');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+    cleanup();
+    return () => {
+      window.removeEventListener('afterprint', cleanup);
+      document.body.classList.remove('print-section-mode');
+    };
+  }, [printing]);
+
+  return (
+    <>
+      <div className="no-print inline-flex items-center gap-2">
+        <select
+          value={selectedId}
+          onChange={(event) => setSelectedId(event.target.value)}
+          disabled={!sections.length}
+          aria-label="Article section to print"
+          className="h-9 max-w-48 rounded-xl border border-white/10 bg-[#171821] px-2 text-xs text-[#c2c0c0] disabled:opacity-45"
+          data-testid="select-print-article-section"
+        >
+          <option value="">
+            {sections.length ? 'Choose section…' : 'No sections'}
+          </option>
+          {sections.map((section) => (
+            <option key={section.id} value={section.id}>
+              {`${'#'.repeat(section.level)} ${section.title}`}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={!selectedSection}
+          onClick={() => setPrinting(selectedSection || null)}
+          className="pressable inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/40 hover:text-[#f7f0e4] disabled:cursor-not-allowed disabled:opacity-40"
+          data-testid="button-print-article-section"
+        >
+          <Printer size={14} /> Print Section
+        </button>
+      </div>
+      {printing ? (
+        <div className="print-section-document">
+          <p className="mb-6 border-b border-gray-300 pb-3 font-mono text-sm">
+            game night :D / {articleTitle}
+          </p>
+          <ArticleMarkdown markdown={printing.markdown} compact />
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 function safeImageSource(source: string) {
   const trimmed = source.trim();

@@ -1,18 +1,23 @@
 import { useMemo, useState } from "react";
 import {
   Archive,
+  EyeOff,
   Check,
   ChevronDown,
   CircleHelp,
   Copy,
   Gamepad2,
+  LogOut,
   Plus,
+  QrCode,
   Shield,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
 import { Link } from "wouter";
+import { QRCodeSVG } from "qrcode.react";
 import type { Game } from "../data/games";
 import { useAppAuth } from "../contexts/AppAuthContext";
 import { useGameNight } from "../contexts/GameNightContext";
@@ -55,7 +60,14 @@ export function GameNightsPage({ catalog }: Props) {
   const { user, authMode } = useAppAuth();
   const night = useGameNight();
   const [name, setName] = useState("");
-  const [joinCode, setJoinCode] = useState("");
+  const [joinCode, setJoinCode] = useState(
+    () =>
+      new URLSearchParams(window.location.search)
+        .get("join")
+        ?.toUpperCase()
+        .replace(/[^A-Z]/g, "")
+        .slice(0, 4) || "",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -72,6 +84,10 @@ export function GameNightsPage({ catalog }: Props) {
   const [playerCount, setPlayerCount] = useState(4);
   const [inventoryOnly, setInventoryOnly] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [confirmation, setConfirmation] = useState<{
+    action: "delete" | "hide" | "leave";
+    step: 1 | 2;
+  } | null>(null);
 
   const selectedNight =
     night.gameNights.find((item) => item.id === night.currentNightId) || null;
@@ -206,6 +222,24 @@ export function GameNightsPage({ catalog }: Props) {
         "Clipboard access is unavailable. Select and copy the code manually.",
       );
     }
+  };
+  const inviteUrl = selectedNight
+    ? `${window.location.origin}${import.meta.env.BASE_URL}game-nights?join=${encodeURIComponent(selectedNight.joinCode)}`
+    : "";
+  const confirmGameNightAction = () => {
+    if (!selectedNight || !confirmation || confirmation.step !== 2) return;
+    const action = confirmation.action;
+    const actionMap = {
+      delete: () => night.deleteGameNight(selectedNight.id),
+      hide: () => night.hideGameNight(selectedNight.id),
+      leave: () => night.leaveGameNight(selectedNight.id),
+    };
+    setConfirmation(null);
+    void runAction(actionMap[action], {
+      delete: "Game Night deleted.",
+      hide: "Game Night hidden from your list. Rejoin it with the invite code.",
+      leave: "You left the Game Night. Rejoin it with the invite code.",
+    }[action]);
   };
 
   if (!user) {
@@ -418,22 +452,74 @@ export function GameNightsPage({ catalog }: Props) {
                     {selectedNight.name}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void copyJoinCode()}
-                  className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-white/10 bg-[#171821]/70 px-4 py-3 font-mono text-sm font-bold tracking-[0.18em] hover:border-[#f9be4b]/40 sm:self-auto"
-                  data-testid="button-copy-game-night-code"
-                >
-                  {copied ? (
-                    <Check size={15} className="text-[#42d1b1]" />
-                  ) : (
-                    <Copy size={15} className="text-[#f9be4b]" />
-                  )}
-                  {selectedNight.joinCode}
-                  <span className="font-sans text-xs font-semibold tracking-normal text-[#898997]">
-                    {copied ? "Copied" : "Copy code"}
-                  </span>
-                </button>
+                <div className="flex items-center gap-4 self-start sm:self-auto">
+                  <div className="rounded-xl bg-white p-2" data-testid="qr-game-night-invite">
+                    <QRCodeSVG value={inviteUrl} size={104} level="M" />
+                  </div>
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#898997]">
+                      <QrCode size={13} className="text-[#f9be4b]" /> Scan to
+                      join
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void copyJoinCode()}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#171821]/70 px-4 py-3 font-mono text-sm font-bold tracking-[0.18em] hover:border-[#f9be4b]/40"
+                      data-testid="button-copy-game-night-code"
+                    >
+                      {copied ? (
+                        <Check size={15} className="text-[#42d1b1]" />
+                      ) : (
+                        <Copy size={15} className="text-[#f9be4b]" />
+                      )}
+                      {selectedNight.joinCode}
+                      <span className="font-sans text-xs font-semibold tracking-normal text-[#898997]">
+                        {copied ? "Copied" : "Copy code"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {selectedNight.role === "host" ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirmation({ action: "delete", step: 1 })
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#ff9b90]/25 px-3 py-2 text-xs font-semibold text-[#ff9b90] hover:bg-[#ff9b90]/[0.07] disabled:opacity-50"
+                    data-testid="button-delete-game-night"
+                  >
+                    <Trash2 size={14} /> Delete Game Night
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setConfirmation({ action: "hide", step: 1 })
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#c2c0c0] hover:border-[#f9be4b]/40 disabled:opacity-50"
+                      data-testid="button-hide-game-night"
+                    >
+                      <EyeOff size={14} /> Hide from my list
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setConfirmation({ action: "leave", step: 1 })
+                      }
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#ff9b90]/25 px-3 py-2 text-xs font-semibold text-[#ff9b90] hover:bg-[#ff9b90]/[0.07] disabled:opacity-50"
+                      data-testid="button-leave-game-night"
+                    >
+                      <LogOut size={14} /> Leave Game Night
+                    </button>
+                  </>
+                )}
               </div>
 
               {night.isHost ? (
@@ -1042,6 +1128,85 @@ export function GameNightsPage({ catalog }: Props) {
           )}
         </>
       )}
+      {confirmation && selectedNight ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-[#090a0e]/80 p-4 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="game-night-confirm-title"
+          data-testid="dialog-game-night-confirm"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#ff9b90]/25 bg-[#171821] p-6 shadow-2xl">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff9b90]">
+              {confirmation.step === 1 ? "First warning" : "Final warning"}
+            </p>
+            <h2
+              id="game-night-confirm-title"
+              className="mt-2 text-2xl font-semibold"
+            >
+              {confirmation.action === "delete"
+                ? "Delete this Game Night?"
+                : confirmation.action === "leave"
+                  ? "Leave this Game Night?"
+                  : "Hide this Game Night?"}
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-[#c2c0c0]">
+              {confirmation.action === "delete"
+                ? "This permanently deletes the Game Night, its profiles, games, rules, inventory, and saved results for every member."
+                : confirmation.action === "leave"
+                  ? "You will lose access to this Game Night and its shared profiles until you rejoin with the code. Shared data will remain for everyone else."
+                  : "This removes the Game Night from your list but keeps your membership and all shared data. You can show it again by rejoining with its code."}
+            </p>
+            {confirmation.step === 2 ? (
+              <p className="mt-3 rounded-xl border border-[#ff9b90]/20 bg-[#ff9b90]/[0.06] p-3 text-xs leading-5 text-[#ffb5ac]">
+                {confirmation.action === "delete"
+                  ? `Final check: "${selectedNight.name}" cannot be restored after deletion.`
+                  : confirmation.action === "leave"
+                    ? `Final check: you are leaving "${selectedNight.name}".`
+                    : `Final check: "${selectedNight.name}" will disappear from your joined list.`}
+              </p>
+            ) : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmation(null)}
+                className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#c2c0c0]"
+                data-testid="button-cancel-game-night-action"
+              >
+                Cancel
+              </button>
+              {confirmation.step === 1 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirmation((current) =>
+                      current ? { ...current, step: 2 } : current,
+                    )
+                  }
+                  className="rounded-xl bg-[#ff9b90] px-4 py-2.5 text-sm font-bold text-[#171821]"
+                  data-testid="button-continue-game-night-warning"
+                >
+                  Continue to final warning
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={confirmGameNightAction}
+                  className="rounded-xl bg-[#ff9b90] px-4 py-2.5 text-sm font-bold text-[#171821] disabled:opacity-50"
+                  data-testid="button-confirm-game-night-action"
+                >
+                  {confirmation.action === "delete"
+                    ? "Delete permanently"
+                    : confirmation.action === "leave"
+                      ? "Leave Game Night"
+                      : "Hide from my list"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

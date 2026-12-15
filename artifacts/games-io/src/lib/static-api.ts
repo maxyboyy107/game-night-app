@@ -639,6 +639,26 @@ export async function getGameSession(id: string): Promise<StoredGameSession> {
   return session;
 }
 
+export async function updateActiveGameSession(
+  id: string,
+  input: Pick<StoredGameSession, "players" | "note">,
+): Promise<StoredGameSession> {
+  let updated: StoredGameSession | undefined;
+  updateData((data) => ({
+    ...data,
+    games: data.games.map((game) => {
+      if (game.id !== id) return game;
+      if (game.status !== "active" || game.source !== "live") {
+        throw new Error("Only an active live game can be updated.");
+      }
+      updated = { ...game, ...input };
+      return updated;
+    }),
+  }));
+  if (!updated) throw new Error("Saved live game was not found.");
+  return updated;
+}
+
 export async function finishGameSession(
   id: string,
   input: GameSessionFinish & {

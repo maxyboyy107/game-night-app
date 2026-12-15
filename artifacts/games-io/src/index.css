@@ -132,9 +132,38 @@ a { color: inherit; text-decoration: none; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 @media print {
-  body { background: #fff; color: #171821; }
+  @page { margin: 16mm; }
+  body { background: #fff !important; color: #171821 !important; }
   .noise, .no-print { display: none !important; }
   .print-only { display: block; }
   .page-enter { animation: none; }
   .print-card { border: 1px solid #c7c7c7 !important; background: #fff !important; color: #171821 !important; box-shadow: none !important; }
+  body:has(.print-article) * { visibility: hidden !important; }
+  body:has(.print-article) .print-article,
+  body:has(.print-article) .print-article * { visibility: visible !important; }
+  body:has(.print-article) .print-article {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(.print-article) .print-article,
+  body:has(.print-article) .print-article * {
+    color: #171821 !important;
+    border-color: #c7c7c7 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  body:has(.print-article) .print-article [class*="bg-"] { background: transparent !important; }
+  body.print-section-mode * { visibility: hidden !important; }
+  body.print-section-mode .no-print { display: contents !important; }
+  body.print-section-mode .print-section-document,
+  body.print-section-mode .print-section-document * { visibility: visible !important; }
+  body.print-section-mode .print-section-document { display: block !important; }
+  body.print-section-mode:has(.print-article) .print-article,
+  body.print-section-mode:has(.print-article) .print-article * { visibility: hidden !important; }
+  body.print-section-mode:has(.print-article) .print-section-document,
+  body.print-section-mode:has(.print-article) .print-section-document * { visibility: visible !important; }
 }

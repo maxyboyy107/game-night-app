@@ -3,7 +3,7 @@ import { ClerkProvider, SignIn, SignUp } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { getCatalogAdminStatus, getProfile, readImageFile, setGameFavorite, unlockCatalogAdmin } from './lib/static-api';
-import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp, Clock3, Copy, Filter, Gamepad2, Heart, LockKeyhole, LogIn, LogOut, Minus, Plus, Printer, RotateCcw, Search, Sparkles, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, CircleHelp, Clock3, Copy, Filter, Gamepad2, Heart, LockKeyhole, LogIn, LogOut, MessageSquare, Minus, Plus, Printer, RotateCcw, Search, Sparkles, Users, X } from 'lucide-react';
 import { Link, Router as WouterRouter, Route, Switch, useLocation } from 'wouter';
 import { ClerkAuthBridge, LocalAuthProvider, SupabaseAuthProvider, useAppAuth } from './contexts/AppAuthContext';
 import { GameNightProvider, useGameNight } from './contexts/GameNightContext';
@@ -11,9 +11,11 @@ import { WikiAdminPanel } from './components/WikiAdminPanel';
 import { GameNightsPage } from './components/GameNightsPage';
 import { GameNightLeaderboard } from './components/GameNightLeaderboard';
 import { InventoryBank } from './components/InventoryBank';
-import { ArticleMarkdown } from './components/ArticleMarkdown';
+import { ArticleMarkdown, ArticlePrintControls } from './components/ArticleMarkdown';
+import { FeedbackPage, NotificationBell, NotificationsPage, SuggestEditButton } from './components/CommunityPages';
 import { FavoriteButton } from './components/FavoriteButton';
 import { GamePlayPage } from './components/GamePlayPage';
+import { LiveGameViewer } from './components/LiveGameViewer';
 import { ProfilePage } from './components/ProfilePage';
 import { StartGameButton } from './components/StartGameButton';
 import { useCatalog } from './hooks/use-catalog';
@@ -89,11 +91,31 @@ function AuthControls({ adminUnlocked, username }: { adminUnlocked: boolean; use
   const { user, isLoaded, signOut } = useAppAuth();
   if (!isLoaded) return <span className="h-8 w-20 animate-pulse rounded-lg bg-white/[0.06]" aria-label="Loading account" />;
   if (!user) return <div className="flex items-center gap-2"><Link href="/sign-in" className="hidden rounded-lg px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4] sm:inline" data-testid="link-sign-in"><LogIn size={14} className="mr-1 inline" /> Sign in</Link><Link href="/sign-up" className="rounded-lg bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="link-sign-up">Join the table</Link></div>;
-  return <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><Link href="/profile" className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#42d1b1] sm:px-2.5" data-testid="link-profile"><Heart size={14} /><span className="hidden sm:inline">Profile</span></Link><Link href="/admin" className="flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b] sm:px-2.5" data-testid="link-admin"><LockKeyhole size={13} /><span>Admin</span>{adminUnlocked && <span className="hidden rounded-full bg-[#42d1b1]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#42d1b1] md:inline">ADMIN</span>}</Link><span className="hidden max-w-[130px] truncate text-xs text-[#898997] lg:inline" title={username} data-testid="text-account-indicator">{username}</span><button type="button" onClick={signOut} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/[0.07] hover:text-[#f7f0e4]" aria-label="Log out" data-testid="button-log-out"><LogOut size={15} /></button></div>;
+  return <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><Link href="/profile" className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#42d1b1] sm:px-2.5" data-testid="link-profile"><Heart size={14} /><span className="hidden sm:inline">Profile</span></Link><Link href="/feedback" aria-label="Feedback" title="Feedback" className="grid h-9 w-9 place-items-center rounded-lg text-[#a2a2ae] hover:bg-white/[0.07] hover:text-[#42d1b1]" data-testid="link-feedback"><MessageSquare size={15} /></Link><NotificationBell /><Link href="/admin" className="flex h-9 items-center gap-1.5 rounded-lg border border-white/10 px-2 text-xs font-semibold text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b] sm:px-2.5" data-testid="link-admin"><LockKeyhole size={13} /><span>Admin</span>{adminUnlocked && <span className="hidden rounded-full bg-[#42d1b1]/15 px-1.5 py-0.5 font-mono text-[9px] text-[#42d1b1] md:inline">ADMIN</span>}</Link><span className="hidden max-w-[130px] truncate text-xs text-[#898997] lg:inline" title={username} data-testid="text-account-indicator">{username}</span><button type="button" onClick={signOut} className="grid h-9 w-9 place-items-center rounded-lg text-[#898997] hover:bg-white/[0.07] hover:text-[#f7f0e4]" aria-label="Log out" data-testid="button-log-out"><LogOut size={15} /></button></div>;
 }
 
 function Shell({ children, onHome, adminUnlocked, username }: { children: ReactNode; onHome: () => void; adminUnlocked: boolean; username: string }) {
-  return <div className="min-h-[100dvh] overflow-x-hidden"><div className="noise" /><header className="no-print relative z-30 border-b border-white/[0.07]"><div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0"><Logo onClick={onHome} /><div className="flex min-w-0 flex-1 items-center justify-end gap-3"><nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2"><Link href="/" className="rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="link-global-games">All games</Link><Link href="/game-night" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-night-home">Game Night</Link></nav><AuthControls adminUnlocked={adminUnlocked} username={username} /></div></div></header><main className="relative z-[1]">{children}</main><footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8"><span className="font-mono tracking-tight">game night :D / play more, search less</span><span className="justify-self-center font-mono text-[#f9be4b]">v2.3.2</span><span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span></footer></div>;
+  return <div className="min-h-[100dvh] overflow-x-hidden">
+    <div className="noise" />
+    <header className="no-print relative z-30 border-b border-white/[0.07]">
+      <div className="mx-auto flex min-h-[72px] max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8 md:flex-nowrap md:py-0">
+        <Logo onClick={onHome} />
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+          <nav aria-label="Main navigation" className="flex items-center gap-1.5 text-xs font-semibold sm:gap-2">
+            <Link href="/" className="rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="link-global-games">All games</Link>
+            <Link href="/game-night" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[#a2a2ae] hover:text-[#42d1b1]" data-testid="link-game-night-home">Game Night</Link>
+          </nav>
+          <AuthControls adminUnlocked={adminUnlocked} username={username} />
+        </div>
+      </div>
+    </header>
+    <main className="relative z-[1]">{children}</main>
+    <footer className="no-print mx-auto grid max-w-[1180px] grid-cols-[1fr_auto_1fr] items-center border-t border-white/[0.07] px-5 py-8 text-xs text-[#777984] sm:px-8">
+      <span className="font-mono tracking-tight">game night :D / play more, search less</span>
+      <span className="justify-self-center font-mono text-[#f9be4b]">v2.4.0</span>
+      <span className="hidden justify-self-end sm:inline">A small, opinionated rules library.</span>
+    </footer>
+  </div>;
 }
 
 function SearchBox({ value, onChange, compact = false }: { value: string; onChange: (value: string) => void; compact?: boolean }) {
@@ -359,9 +381,10 @@ function Scorekeeper() {
 function LegacyGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRemoveInventory, favorites, signedIn, onFavorite, username }: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string }) {
   const gameNight = useGameNight();
   const familyRules = gameNight.houseRules.filter((rule) => !rule.gameSlug || rule.gameSlug === game.slug);
+  const articleMarkdown = getGameArticleMarkdown(game);
   const [copied, setCopied] = useState(false);
   const copyLink = async () => { try { await navigator.clipboard?.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); } };
-  return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-guide-${game.slug}`}><div className="no-print mb-8 flex items-center justify-between gap-4"><button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-game-back"><ArrowLeft size={16} /> Back to guides</button><div className="flex flex-wrap justify-end gap-2"><FavoriteButton slug={game.slug} favorited={favorites.includes(game.slug)} signedIn={signedIn} onToggle={onFavorite} /><button onClick={copyLink} className="pressable flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4]" data-testid="button-copy-link"><Copy size={14} /> {copied ? 'Copied' : 'Copy link'}</button><button onClick={() => window.print()} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="button-print-guide"><Printer size={14} /> Print / PDF</button></div></div><div className="print-only mb-8"><p className="font-mono text-sm">game night :D / field guide</p></div><div className="grid gap-8 lg:grid-cols-[1fr_310px] lg:items-start"><div><div className="flex flex-wrap items-center gap-2">{game.categorySlugs.map((slug) => catalog.categories[slug] ? <button key={slug} onClick={() => onCategory(slug)} className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b]" data-testid={`button-game-category-${slug}`}>{catalog.categories[slug].name}</button> : null)}</div><p className="mt-8 text-xs font-bold uppercase tracking-[0.2em]" style={{ color: game.accent }}>{game.eyebrow}</p><h1 className="mt-4 text-[clamp(3.8rem,9vw,7.2rem)] font-semibold leading-[.88] tracking-[-0.1em]">{game.title}</h1><p className="mt-7 max-w-[660px] text-lg leading-8 text-[#a2a2ae]">{game.description}</p><div className="no-print mt-6 flex flex-wrap items-center gap-3"><StartGameButton game={game} signedIn={signedIn} username={username} /><span className="text-xs text-[#777984]">Configured scorekeeper · 2–8 players</span></div><div className="mt-9 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4"><InfoCell icon={<Users size={17} />} label="Players" value={game.players} /><InfoCell icon={<Clock3 size={17} />} label="Play time" value={game.duration} /><InfoCell icon={<Sparkles size={17} />} label="Setup" value={game.setup} /><InfoCell icon={<CircleHelp size={17} />} label="Age" value={game.age} /></div><div className="mt-12 border-t border-white/[0.09] pt-10"><h2 className="text-3xl font-semibold tracking-[-0.06em]">The quick version</h2><p className="mt-5 max-w-[720px] text-lg leading-8 text-[#c2c0c0]">{game.objective}</p></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Before you start</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">On the table</h2><div className="mt-6 flex flex-wrap gap-2">{game.equipment.map((item) => <span key={item} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-[#c2c0c0]">{item}</span>)}</div></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Rules, in order</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">How to play</h2><ol className="mt-7 space-y-5">{game.rules.map((rule, index) => <li key={`${rule}-${index}`} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold" style={{ backgroundColor: `${game.accent}20`, color: game.accent }}>{String(index + 1).padStart(2, '0')}</span><p className="pt-1 text-[15px] leading-7 text-[#c2c0c0]">{rule}</p></li>)}</ol></div>{familyRules.length ? <section className="mt-10 rounded-2xl border border-[#e9a4cc]/20 bg-[#e9a4cc]/[0.05] p-5" data-testid="section-game-night-house-rules"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#e9a4cc]">House Rules · {selectedNightName(gameNight.gameNights, gameNight.currentNightId)}</p>{familyRules.map((rule) => <article key={rule.id} className="mt-3 border-t border-[#e9a4cc]/10 pt-3"><h3 className="text-sm font-semibold">{rule.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#c2c0c0]">{rule.body}</p></article>)}</section> : null}<ArticleMarkdown markdown={game.articleMarkdown} /><InventoryBank game={game} items={catalog.inventory[game.slug] || []} adminUnlocked={adminUnlocked} onRemove={(itemId) => onRemoveInventory(game.slug, itemId)} /></div><aside className="lg:sticky lg:top-6"><div className="rounded-2xl border border-[#42d1b1]/20 bg-[#121a19] p-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Ready to play</p><h2 className="mt-3 text-2xl font-semibold tracking-[-0.05em]">A table, not a timer.</h2><p className="mt-2 text-sm leading-6 text-[#a2a2ae]">Choose a configured scorekeeper, variation, and players before the first turn.</p><p className="mt-5 rounded-xl border border-white/10 px-3 py-3 text-xs leading-5 text-[#a2a2ae]">Your table is saved with its players, date, mode, and notes.</p></div><p className="mt-4 text-center text-[11px] leading-5 text-[#666875]">Your game history and favorites stay with your profile.</p></aside></div><GameNightLeaderboard game={game} /><div className="print-only mt-10 border-t border-gray-300 pt-4 text-xs">Guide saved from game night :D • {game.title}</div></section>;
+  return <section className="page-enter print-article mx-auto max-w-[1180px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-guide-${game.slug}`}><div className="no-print mb-8 flex items-center justify-between gap-4"><button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-game-back"><ArrowLeft size={16} /> Back to guides</button><div className="flex flex-wrap justify-end gap-2"><FavoriteButton slug={game.slug} favorited={favorites.includes(game.slug)} signedIn={signedIn} onToggle={onFavorite} /><SuggestEditButton gameSlug={game.slug} gameTitle={game.title} articleMarkdown={articleMarkdown} signedIn={signedIn} /><button onClick={copyLink} className="pressable flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4]" data-testid="button-copy-link"><Copy size={14} /> {copied ? 'Copied' : 'Copy link'}</button><button onClick={() => window.print()} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="button-print-guide"><Printer size={14} /> Print / PDF</button><ArticlePrintControls markdown={articleMarkdown} articleTitle={game.title} /></div></div><div className="print-only mb-8"><p className="font-mono text-sm">game night :D / field guide</p></div><div className="grid gap-8 lg:grid-cols-[1fr_310px] lg:items-start"><div><div className="flex flex-wrap items-center gap-2">{game.categorySlugs.map((slug) => catalog.categories[slug] ? <button key={slug} onClick={() => onCategory(slug)} className="rounded-full border border-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#a2a2ae] hover:border-[#f9be4b]/50 hover:text-[#f9be4b]" data-testid={`button-game-category-${slug}`}>{catalog.categories[slug].name}</button> : null)}</div><p className="mt-8 text-xs font-bold uppercase tracking-[0.2em]" style={{ color: game.accent }}>{game.eyebrow}</p><h1 className="mt-4 text-[clamp(3.8rem,9vw,7.2rem)] font-semibold leading-[.88] tracking-[-0.1em]">{game.title}</h1><p className="mt-7 max-w-[660px] text-lg leading-8 text-[#a2a2ae]">{game.description}</p><div className="no-print mt-6 flex flex-wrap items-center gap-3"><StartGameButton game={game} signedIn={signedIn} username={username} /><span className="text-xs text-[#777984]">Configured scorekeeper · 2–8 players</span></div><div className="mt-9 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.08] sm:grid-cols-4"><InfoCell icon={<Users size={17} />} label="Players" value={game.players} /><InfoCell icon={<Clock3 size={17} />} label="Play time" value={game.duration} /><InfoCell icon={<Sparkles size={17} />} label="Setup" value={game.setup} /><InfoCell icon={<CircleHelp size={17} />} label="Age" value={game.age} /></div><div className="mt-12 border-t border-white/[0.09] pt-10"><h2 className="text-3xl font-semibold tracking-[-0.06em]">The quick version</h2><p className="mt-5 max-w-[720px] text-lg leading-8 text-[#c2c0c0]">{game.objective}</p></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Before you start</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">On the table</h2><div className="mt-6 flex flex-wrap gap-2">{game.equipment.map((item) => <span key={item} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-[#c2c0c0]">{item}</span>)}</div></div><div className="mt-12 border-t border-white/[0.09] pt-10"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#777984]">Rules, in order</p><h2 className="mt-2 text-3xl font-semibold tracking-[-0.06em]">How to play</h2><ol className="mt-7 space-y-5">{game.rules.map((rule, index) => <li key={`${rule}-${index}`} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-mono text-xs font-bold" style={{ backgroundColor: `${game.accent}20`, color: game.accent }}>{String(index + 1).padStart(2, '0')}</span><p className="pt-1 text-[15px] leading-7 text-[#c2c0c0]">{rule}</p></li>)}</ol></div>{familyRules.length ? <section className="mt-10 rounded-2xl border border-[#e9a4cc]/20 bg-[#e9a4cc]/[0.05] p-5" data-testid="section-game-night-house-rules"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#e9a4cc]">House Rules · {selectedNightName(gameNight.gameNights, gameNight.currentNightId)}</p>{familyRules.map((rule) => <article key={rule.id} className="mt-3 border-t border-[#e9a4cc]/10 pt-3"><h3 className="text-sm font-semibold">{rule.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#c2c0c0]">{rule.body}</p></article>)}</section> : null}<ArticleMarkdown markdown={articleMarkdown} /><InventoryBank game={game} items={catalog.inventory[game.slug] || []} adminUnlocked={adminUnlocked} onRemove={(itemId) => onRemoveInventory(game.slug, itemId)} /></div><aside className="no-print lg:sticky lg:top-6"><div className="rounded-2xl border border-[#42d1b1]/20 bg-[#121a19] p-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Ready to play</p><h2 className="mt-3 text-2xl font-semibold tracking-[-0.05em]">A table, not a timer.</h2><p className="mt-2 text-sm leading-6 text-[#a2a2ae]">Choose a configured scorekeeper, variation, and players before the first turn.</p><p className="mt-5 rounded-xl border border-white/10 px-3 py-3 text-xs leading-5 text-[#a2a2ae]">Your table is saved with its players, date, mode, and notes.</p></div><p className="mt-4 text-center text-[11px] leading-5 text-[#666875]">Your game history and favorites stay with your profile.</p></aside></div><GameNightLeaderboard game={game} /><div className="print-only mt-10 border-t border-gray-300 pt-4 text-xs">Guide saved from game night :D • {game.title}</div></section>;
 }
 
 function GameView(props: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string; nightScope?: boolean }) {
@@ -377,9 +400,16 @@ function GameView(props: { game: Game; catalog: ReturnType<typeof useCatalog>['c
   </>;
 }
 
-function VariationArticleView({ game, variation, markdown, onBack, nightScope = false }: { game: Game; variation: string; markdown: string; onBack: () => void; nightScope?: boolean }) {
-  return <section className="page-enter mx-auto min-h-[65vh] max-w-[980px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-variation-${game.slug}-${variationSlug(variation)}`}>
-    <button type="button" onClick={onBack} className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-variation-back"><ArrowLeft size={16} /> {game.title}</button>
+function VariationArticleView({ game, variation, markdown, onBack, nightScope = false, signedIn }: { game: Game; variation: string; markdown: string; onBack: () => void; nightScope?: boolean; signedIn: boolean }) {
+  return <section className="page-enter print-article mx-auto min-h-[65vh] max-w-[980px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-variation-${game.slug}-${variationSlug(variation)}`}>
+    <div className="no-print mb-8 flex flex-wrap items-center justify-between gap-3">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-variation-back"><ArrowLeft size={16} /> {game.title}</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <SuggestEditButton gameSlug={`${game.slug}/variation/${variationSlug(variation)}`} gameTitle={`${game.title}: ${variation}`} articleMarkdown={markdown} signedIn={signedIn} />
+        <ArticlePrintControls markdown={markdown} articleTitle={`${game.title}: ${variation}`} />
+        <button type="button" onClick={() => window.print()} className="pressable rounded-xl bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821]" data-testid="button-print-variation">Print / PDF</button>
+      </div>
+    </div>
     <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Variation article · {game.title}</p>
     <h1 className="mt-3 text-5xl font-semibold tracking-[-0.08em]">{variation}</h1>
     <p className="mt-4 max-w-2xl text-sm leading-6 text-[#a2a2ae]">A variation on <Link href={`/game/${game.slug}${nightScope ? '?scope=night' : ''}`} className="text-[#f9be4b] underline underline-offset-2">{game.title}</Link>. Use this alongside the parent guide.</p>
@@ -392,6 +422,7 @@ function VariationArticleView({ game, variation, markdown, onBack, nightScope = 
 function WikiGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRemoveInventory, favorites, signedIn, onFavorite, username }: { game: Game; catalog: ReturnType<typeof useCatalog>['catalog']; adminUnlocked: boolean; onBack: () => void; onCategory: (slug: string) => void; onRemoveInventory: (gameSlug: string, itemId: string) => void; favorites: string[]; signedIn: boolean; onFavorite: (slug: string, value: boolean) => void; username: string }) {
   const gameNight = useGameNight();
   const familyRules = gameNight.houseRules.filter((rule) => !rule.gameSlug || rule.gameSlug === game.slug);
+  const articleMarkdown = getGameArticleMarkdown(game);
   const [copied, setCopied] = useState(false);
   const copyLink = async () => {
     try {
@@ -402,13 +433,15 @@ function WikiGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRemo
       setCopied(false);
     }
   };
-  return <section className="page-enter mx-auto max-w-[1180px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-guide-${game.slug}`}>
+  return <section className="page-enter print-article mx-auto max-w-[1180px] px-5 pb-20 pt-10 sm:px-8 sm:pt-14" data-testid={`page-guide-${game.slug}`}>
     <div className="no-print mb-8 flex items-center justify-between gap-4">
       <button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-[#a2a2ae] hover:text-[#f9be4b]" data-testid="button-game-back"><ArrowLeft size={16} /> Back to guides</button>
       <div className="flex flex-wrap justify-end gap-2">
         <FavoriteButton slug={game.slug} favorited={favorites.includes(game.slug)} signedIn={signedIn} onToggle={onFavorite} />
+        <SuggestEditButton gameSlug={game.slug} gameTitle={game.title} articleMarkdown={articleMarkdown} signedIn={signedIn} />
         <button onClick={copyLink} className="pressable flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-[#a2a2ae] hover:text-[#f7f0e4]" data-testid="button-copy-link"><Copy size={14} /> {copied ? 'Copied' : 'Copy link'}</button>
         <button onClick={() => window.print()} className="pressable flex items-center gap-2 rounded-xl bg-[#f9be4b] px-3 py-2 text-xs font-bold text-[#171821] hover:bg-[#ffd47e]" data-testid="button-print-guide"><Printer size={14} /> Print / PDF</button>
+        <ArticlePrintControls markdown={articleMarkdown} articleTitle={game.title} />
       </div>
     </div>
     <div className="print-only mb-8"><p className="font-mono text-sm">game night :D / field guide</p></div>
@@ -426,15 +459,15 @@ function WikiGameView({ game, catalog, adminUnlocked, onBack, onCategory, onRemo
           <InfoCell icon={<CircleHelp size={17} />} label="Age" value={game.age} />
         </div>
         {familyRules.length ? <section className="mt-10 rounded-2xl border border-[#e9a4cc]/20 bg-[#e9a4cc]/[0.05] p-5" data-testid="section-game-night-house-rules"><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#e9a4cc]">House Rules · {selectedNightName(gameNight.gameNights, gameNight.currentNightId)}</p>{familyRules.map((rule) => <article key={rule.id} className="mt-3 border-t border-[#e9a4cc]/10 pt-3"><h3 className="text-sm font-semibold">{rule.title}</h3><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#c2c0c0]">{rule.body}</p></article>)}</section> : null}
-        <ArticleMarkdown markdown={getGameArticleMarkdown(game)} />
+        <ArticleMarkdown markdown={articleMarkdown} />
         <InventoryBank game={game} items={catalog.inventory[game.slug] || []} adminUnlocked={adminUnlocked} onRemove={(itemId) => onRemoveInventory(game.slug, itemId)} />
       </div>
-      <aside className="lg:sticky lg:top-6">
+      <aside className="no-print lg:sticky lg:top-6">
         <div className="rounded-2xl border border-[#42d1b1]/20 bg-[#121a19] p-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#42d1b1]">Ready to play</p><h2 className="mt-3 text-2xl font-semibold tracking-[-0.05em]">A table, not a timer.</h2><p className="mt-2 text-sm leading-6 text-[#a2a2ae]">Choose a configured scorekeeper, variation, and players before the first turn.</p><p className="mt-5 rounded-xl border border-white/10 px-3 py-3 text-xs leading-5 text-[#a2a2ae]">Your table is saved with its players, date, mode, and notes.</p></div>
         <p className="mt-4 text-center text-[11px] leading-5 text-[#666875]">Your game history and favorites stay with your profile.</p>
       </aside>
     </div>
-    <GameNightLeaderboard game={game} />
+    <div className="no-print"><GameNightLeaderboard game={game} /></div>
     <div className="print-only mt-10 border-t border-gray-300 pt-4 text-xs">Guide saved from game night :D · {game.title}</div>
   </section>;
 }
@@ -579,13 +612,16 @@ function AppContent() {
     ? (game.variations || []).find((variation) => variationSlug(variation) === variationSlugFromPath)
     : undefined;
   const playSessionId = segment === 'game' && segments[3] === 'play' ? segments[4] : undefined;
+  const liveSessionId = segment === 'live' ? slug : undefined;
   const content = isAdminRoute
     ? user ? adminPanel : <AdminSignedOut onHome={goHome} />
+    : liveSessionId
+    ? <LiveGameViewer sessionId={liveSessionId} />
     : playSessionId && slug
     ? <GamePlayPage slug={slug} sessionId={playSessionId} signedIn={Boolean(user)} />
     : variationSlugFromPath && game
       ? variationLabel
-        ? <VariationArticleView game={game} variation={variationLabel} markdown={game.variationArticles?.[variationSlugFromPath] || ''} nightScope={nightScope} onBack={() => setLocation(`/game/${game.slug}${nightScope ? '?scope=night' : ''}`)} />
+        ? <VariationArticleView game={game} variation={variationLabel} markdown={game.variationArticles?.[variationSlugFromPath] || ''} nightScope={nightScope} signedIn={Boolean(user)} onBack={() => setLocation(`/game/${game.slug}${nightScope ? '?scope=night' : ''}`)} />
         : <NotFound onHome={goHome} />
     : path === '/game-nights'
       ? <GameNightsPage catalog={catalog} />
@@ -595,6 +631,10 @@ function AppContent() {
         : selectedNight
           ? <Home key={`night-${selectedNight.id}`} catalog={scopedCatalog} onCategory={(categorySlug) => goCategory(categorySlug, true)} onGame={(gameSlug) => goGame(gameSlug, true)} favorites={favorites} signedIn={Boolean(user)} onFavorite={toggleFavorite} night={selectedNight} />
           : <GameNightsPage catalog={catalog} />
+    : path === '/feedback'
+      ? <FeedbackPage />
+    : path === '/notifications'
+      ? <NotificationsPage />
     : path === '/profile'
       ? user ? <ProfilePage accountId={user.id} games={catalog.games} favorites={favorites} onFavorite={toggleFavorite} onUsernameChange={setProfileUsername} /> : <div className="mx-auto flex min-h-[65vh] max-w-xl flex-col items-center justify-center px-5 text-center" data-testid="status-profile-sign-in"><h1 className="text-3xl font-semibold">Your games, in one place.</h1><p className="mt-3 text-sm text-[#898997]">Sign in to see favorites, scores, and past tables.</p><Link href="/sign-in" className="mt-6 rounded-xl bg-[#f9be4b] px-5 py-3 text-sm font-bold text-[#171821]" data-testid="link-profile-sign-in">Sign in</Link></div>
     : segment === 'category' && slug
